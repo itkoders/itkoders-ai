@@ -108,13 +108,24 @@ def _remember(conversation_id, user_text, assistant_text, topic=None):
     del history[:-CONTEXT_LIMIT]
 
 def _topic_for(text):
-    q = text.lower().replace("’", "'").replace("ʻ", "'")
-    padded = " " + q + " "
+    """Match meaningful complete words/phrases; never score individual letters."""
+    import re
+    q = " ".join(text.lower().replace("’", "'").replace("ʻ", "'").split())
+    if len(q) < 3:
+        return None
     best, best_score = None, 0
-    for keys, reply in FAQ:
-        score = sum(1 for key in keys if key.strip().lower() in padded)
-        if score > best_score:
-            best_score, best = score, (keys[0], reply)
+    for raw_keys, reply in FAQ:
+        keys = raw_keys if isinstance(raw_keys, (tuple, list)) else (raw_keys,)
+        for raw_key in keys:
+            key = " ".join(str(raw_key).lower().replace("’", "'").replace("ʻ", "'").split())
+            if len(key) < 3:
+                continue
+            # Multi-word phrases must occur as phrases; single words match whole words.
+            found = key in q if " " in key else bool(re.search(r"(?<![a-z0-9_])" + re.escape(key) + r"(?![a-z0-9_])", q))
+            if found:
+                score = len(key.split()) * 3 + min(len(key), 24) / 24
+                if score > best_score:
+                    best_score, best = score, (key, reply)
     return best
 
 def _kind_tone(q):
@@ -139,7 +150,9 @@ def answer(message, conversation_id="default"):
         _remember(cid, raw, tone)
         return tone
     history = CONVERSATIONS.get(cid, [])
-    follow_up = any(x in q for x in ("nega", "nima uchun", "batafsil", "misol", "davom et", "tushuntir", "yana ayt"))
+    # Short confirmations refer to the immediately preceding explanation.
+    affirmative = q in ("ha", "ha albatta", "ha xohlayman", "ha hohlayman", "mayli", "albatta", "xo'p", "hop", "bo'ladi", "davom")
+    follow_up = affirmative or any(x in q for x in ("nega", "nima uchun", "batafsil", "misol", "davom et", "tushuntir", "yana ayt", "ha xohlayman", "ha hohlayman"))
     if follow_up and history:
         previous = history[-1]
         topic = previous.get("topic")
