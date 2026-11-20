@@ -80,6 +80,9 @@ FAQ = [
     (("toshkent"), "Toshkent — O‘zbekiston poytaxti va eng yirik shahri."),
 ]
 
+from knowledge_100 import FAQ_EXTRA
+FAQ.extend(FAQ_EXTRA)
+
 def safe_math(expr):
     """Evaluate only basic arithmetic AST nodes; never eval arbitrary code."""
     tree = ast.parse(expr, mode="eval")
@@ -151,9 +154,11 @@ def answer(message, conversation_id="default"):
         reply = "Va alaykum assalom! 😊 Yaxshimisiz? Savolingizni bemalol yozing — imkonim boricha sodda va tushunarli javob beraman."
         _remember(cid, raw, reply)
         return reply
-    if any(x in q for x in ("isming", "kimsan", "o'zing haqingda")):
-        reply = ("Men UZUM AI — ITKODERS loyihasiman. Suhbat kontekstini eslab turish va muloyim muloqot qilishga harakat qilaman. "
-                 "Lekin inson emasman, haqiqiy his-tuyg‘ularim yo‘q va hozircha mustaqil katta til modeli emasman.")
+    if any(x in q for x in ("isming", "kimsan", "o'zing haqingda", "seni kim yarat", "kim yaratgan", "openai yarat")):
+        reply = ("Men ITKODERS AI — ITKODERS jamoasi ishlab chiqayotgan loyiha. Meni OpenAI yaratmagan. "
+                 "Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar bilan ishlaydi; mustaqil katta til modeli emasman. "
+                 "IT, dasturlash, matematika, tarix, geografiya va boshqa boshlang‘ich mavzularda yordam bera olaman. "
+                 "Inson emasman va haqiqiy his-tuyg‘ularim yo‘q, lekin hurmatli va tushunarli muloqot qilishga mo‘ljallanganman.")
         _remember(cid, raw, reply)
         return reply
     if any(x in q for x in ("soat", "bugun sana", "sana nech")):
@@ -163,9 +168,23 @@ def answer(message, conversation_id="default"):
     if q.startswith("/forget") or q.startswith("/clear"):
         CONVERSATIONS.pop(cid, None)
         return "Suhbat konteksti tozalandi."
+    if q.startswith("/apikey"):
+        try:
+            from api_keys import issue_api_key
+            new_key = issue_api_key(owner="telegram:" + cid, label="Telegram foydalanuvchi kaliti", request_limit=1000)
+            return ("🔐 Sizning ITKODERS AI API kalitingiz (1000 so‘rov limiti):\\n\\n" + new_key +
+                    "\\n\\nUni xavfsiz saqlang. Bu kalit faqat bir marta ko‘rsatiladi. Uni hech kimga yubormang.")
+        except Exception as exc:
+            log.exception("API kalit yaratilmadi")
+            return "API kalit yaratilmadi. Serverda Neon DATABASE_URL sozlanganini tekshirish kerak."
     if q.startswith("/start") or q.startswith("/help"):
-        reply = ("Assalomu alaykum! 😊 Men UZUM AI. Savol bering, tushunmagan joyingizni qayta so‘rang yoki 'misol keltir' deb yozing. "
-                 "Suhbat davomida oldingi mavzuni eslab turaman. /forget — suhbat kontekstini tozalash.")
+        reply = ("Assalomu alaykum! 👋\\n\\nMen ITKODERS AI — ITKODERS jamoasi ishlab chiqayotgan sun’iy intellekt loyihasiman. "
+                 "Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar asosida ishlaydi; hali ChatGPT darajasidagi mustaqil til modeli emasman.\\n\\n"
+                 "📚 Mavzular: IT, dasturlash, matematika, tarix, geografiya va umumiy bilimlar.\\n"
+                 "🧠 Savolni batafsil yozing, keyin ‘nega?’, ‘misol keltir’ deb davom ettirishingiz mumkin.\\n"
+                 "🔑 /apikey — shaxsiy API kalit olish (Neon bazasi sozlangan bo‘lsa).\\n"
+                 "🧹 /forget — suhbat kontekstini tozalash.\\n"
+                 "API orqali boshqa bot, sayt va ilovalarga ulanish imkoniyati ham mavjud.")
         _remember(cid, raw, reply)
         return reply
     candidate = raw.replace(",", ".").replace("×", "*").replace("÷", "/")
