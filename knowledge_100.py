@@ -98,10 +98,6 @@ FAQ_EXTRA = [
 ("bibixonim masjidi", "Bibixonim masjidi Samarqandda Amir Temur davrida qurilgan yirik me'moriy obida."),
 ("ozbekiston poytaxti", "O'zbekiston poytaxti — Toshkent."),
 ("mustaqillik qachon", "O'zbekiston davlat mustaqilligi 1991-yil 31-avgustda e'lon qilingan; Mustaqillik kuni 1-sentabr."),
-("samarqand qayerda", "Samarqand O'zbekistonning markaziy qismida joylashgan tarixiy shahardir."),
-("toshkent qayerda", "Toshkent O'zbekistonning shimoli-sharqida joylashgan poytaxt shahardir."),
-("eng katta okean", "Eng katta okean — Tinch okeani."),
-("eng baland tog", "Yer yuzidagi eng baland tog' cho'qqisi — Everest, balandligi taxminan 8 849 metr."),
 ("materiklar nechta", "Maktab geografiyasida odatda 6 materik ajratiladi: Yevrosiyo, Afrika, Shimoliy Amerika, Janubiy Amerika, Antarktida va Avstraliya."),
 ("nechta okean bor", "Hozirgi keng tarqalgan tasnifda 5 okean bor: Tinch, Atlantika, Hind, Janubiy va Shimoliy Muz okeanlari."),
 ]
