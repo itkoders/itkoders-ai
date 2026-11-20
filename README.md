@@ -52,3 +52,17 @@ curl -X POST https://itkoders-ai.onrender.com/api/v1/chat \
   -d '{"message":"Python nima?"}'
 ```
 API kalitni hech qachon brauzer frontend kodi yoki ochiq GitHub repozitoriyga joylamang. Serverdan-serverga so'rov yuboring.
+
+
+## ITKODERS AI V2 — noldan neyron tarmoq
+
+V2 ishlari alohida `v2-from-scratch` branchida olib boriladi. V1 kodi saqlanadi.
+
+- Birinchi tajriba: standart Python bilan yozilgan kichik neyron tarmoq.
+- Forward pass, backpropagation va gradient descent qo‘lda amalga oshirilgan.
+- PyTorch, TensorFlow va tashqi AI API ishlatilmaydi.
+- Hozirgi sinov XOR mantiqiy vazifasini o‘rganadi; bu hali umumiy til modeli emas.
+
+Batafsil reja: [V2_PLAN.md](V2_PLAN.md).
+
+Birinchi tajribani ishga tushirish uchun `v2` papkasiga kiring va `python train_xor.py` buyrug‘ini bajaring. Testlar: `python -m unittest test_neural_network.py`.
