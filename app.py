@@ -27,6 +27,7 @@ form{display:flex;gap:9px;margin-top:12px}input,button,select,textarea{font:inhe
 <form id="chatform"><input id="prompt" aria-label="Xabar" placeholder="Xabaringizni yozing..." autocomplete="off"><button>Yuborish</button></form>
 <div class="tools"><label>🖼️ Rasm tanlash <input id="image" type="file" accept="image/*" hidden></label><label>🎬 Video tanlash <input id="video" type="file" accept="video/*" hidden></label></div><div id="status" role="status"></div><div id="imagebox" hidden style="margin-top:12px"><img id="preview" alt="Yuklangan rasm" style="max-width:100%;max-height:280px;border-radius:14px;display:block"><div id="imageinfo" class="tag"></div><div class="controls"><select id="imageop" aria-label="Rasm amali"><option value="grayscale">Oq-qora qilish</option><option value="rotate">90° aylantirish</option><option value="thumbnail">Hajmini kichraytirish</option></select><button id="imageprocess">Rasmni qayta ishlash</button><a id="imagedownload" hidden style="color:#8dd8e8;align-self:center" download="itkoders-rasm.png">Natijani saqlash</a></div></div>
 </section>
+<section class="panel"><h2 style="margin-top:0">🎨 ITKODERS AI — Rasm yaratish</h2><p class="muted">Matnli tavsifdan SVG illyustratsiya yaratadi. Bu hozircha kod asosidagi sodda generator, katta AI rasm modeli emas.</p><form id="generateform"><input id="imageprompt" placeholder="Masalan: tog‘lar, quyosh botishi, ko‘l..." maxlength="240" required><button>Yaratish</button></form><div id="generatedbox" hidden style="margin-top:14px"><img id="generatedimg" alt="Yaratilgan illyustratsiya" style="width:100%;max-height:360px;object-fit:contain;background:#0b1321;border-radius:14px"><div class="controls"><a id="generateddownload" download="itkoders-ai-rasm.svg" style="color:#8dd8e8">SVG rasmni saqlash</a></div></div><div id="generatestatus" class="tag" role="status"></div></section>
 <section class="panel reader"><h2>📖 PDF va Word Reader — ovozli o‘qish</h2><p>PDF yoki Word DOCX yuklang, matnini ajrating va ilovaning o‘zida tinglang.</p>
 <label class="filelabel" for="pdf">📄 PDF / Word DOCX tanlash</label><input id="pdf" type="file" accept="application/pdf,.pdf,.docx" hidden>
 <div id="pdfname" class="tag">PDF tanlanmagan</div><div class="controls"><button id="extract">Matnni ajratish</button><button id="speak">▶ O‘qish</button><button id="pause">⏸ Pauza</button><button id="resume">Davom etish</button><button id="stop">⏹ To‘xtatish</button></div>
@@ -43,6 +44,7 @@ let selectedImage=null,processedUrl=null;
 imageInput.onchange=async e=>{selectedImage=e.target.files[0];if(!selectedImage)return;if(processedUrl)URL.revokeObjectURL(processedUrl);imageDownload.hidden=true;preview.src=URL.createObjectURL(selectedImage);imageBox.hidden=false;status.textContent='Rasm tahlil qilinmoqda...';const fd=new FormData();fd.append('file',selectedImage);try{const r=await fetch('/api/image/analyze',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.error||'Rasmni tahlil qilib bo‘lmadi');imageInfo.textContent='Format: '+j.format+' · O‘lcham: '+j.width+'×'+j.height+' · Rang turi: '+j.mode+' · O‘rtacha RGB: '+j.average_color.join(', ');status.textContent='Rasm qabul qilindi va texnik tahlil qilindi.'}catch(err){status.textContent=err.message}};
 document.querySelector('#imageprocess').onclick=async()=>{if(!selectedImage){status.textContent='Avval rasm tanlang.';return}const fd=new FormData();fd.append('file',selectedImage);fd.append('operation',document.querySelector('#imageop').value);status.textContent='Rasm qayta ishlanmoqda...';try{const r=await fetch('/api/image/process',{method:'POST',body:fd});if(!r.ok){const j=await r.json();throw new Error(j.error||'Qayta ishlashda xatolik')}const blob=await r.blob();if(processedUrl)URL.revokeObjectURL(processedUrl);processedUrl=URL.createObjectURL(blob);preview.src=processedUrl;imageDownload.href=processedUrl;imageDownload.hidden=false;status.textContent='Tayyor! Natijani saqlash havolasidan foydalaning.'}catch(err){status.textContent=err.message}};
 document.querySelector('#video').onchange=e=>upload(e.target.files[0]);
+document.querySelector('#generateform').addEventListener('submit',async e=>{e.preventDefault();const prompt=document.querySelector('#imageprompt').value.trim();if(!prompt)return;const out=document.querySelector('#generatestatus');out.textContent='Rasm yaratilmoqda...';try{const r=await fetch('/api/image/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Rasm yaratilmadi');const blob=new Blob([j.svg],{type:'image/svg+xml'});const url=URL.createObjectURL(blob);document.querySelector('#generatedimg').src=url;document.querySelector('#generateddownload').href=url;document.querySelector('#generatedbox').hidden=false;out.textContent='Illyustratsiya tayyor. Generator turi: '+j.generator}catch(err){out.textContent=err.message}});
 const pdfInput=document.querySelector('#pdf'),pdfText=document.querySelector('#pdftext'),pdfStatus=document.querySelector('#pdfstatus');
 pdfInput.onchange=()=>{document.querySelector('#pdfname').textContent=pdfInput.files[0]?.name||'PDF tanlanmagan';pdfStatus.textContent=''};
 document.querySelector('#extract').onclick=async()=>{const file=pdfInput.files[0];if(!file){pdfStatus.textContent='Avval PDF yoki DOCX faylni tanlang.';return}pdfStatus.textContent='PDF matni ajratilmoqda...';const data=new FormData();data.append('file',file);try{const r=await fetch('/api/pdf/extract',{method:'POST',body:data});const j=await r.json();if(!r.ok)throw new Error(j.error||'PDFni o‘qib bo‘lmadi');pdfText.value=j.text;pdfStatus.textContent=j.pages+' sahifa tekshirildi. '+j.characters+' ta belgi ajratildi.'+(j.text?'':' Matn topilmadi — fayl skanerlangan bo‘lishi mumkin.')}catch(e){pdfStatus.textContent=e.message}};
@@ -142,6 +144,54 @@ def extract_pdf():
     except Exception:
         return jsonify(error="Hujjatni o‘qib bo‘lmadi. Fayl buzilgan, parol bilan himoyalangan yoki skaner bo‘lishi mumkin."), 422
 
+@app.post("/api/image/generate")
+def generate_image():
+    import html
+    data = request.get_json(silent=True) or {}
+    prompt = str(data.get("prompt") or "").strip()[:240]
+    if not prompt:
+        return jsonify(error="Rasm tavsifini yozing."), 400
+    safe_prompt = html.escape(prompt)
+    lowered = prompt.lower()
+    # Deterministic, prompt-guided SVG illustration generator; no external AI service.
+    if any(word in lowered for word in ("tog", "mountain", "tabiat", "landshaft", "nature", "ko‘l", "daryo", "quyosh")):
+        shapes = """
+        <rect width="900" height="560" fill="url(#sky)"/>
+        <circle cx="690" cy="135" r="64" fill="#ffe08a"/>
+        <path d="M0 390 L210 145 L410 390 Z" fill="#526d91"/>
+        <path d="M210 390 L470 105 L760 390 Z" fill="#354e73"/>
+        <path d="M470 390 L700 190 L900 390 Z" fill="#607d9e"/>
+        <path d="M0 390 Q220 340 440 410 T900 390 V560 H0Z" fill="#1e7887"/>
+        <path d="M0 460 Q230 410 460 475 T900 455 V560 H0Z" fill="#155b70"/>
+        """
+    elif any(word in lowered for word in ("shahar", "city", "uy", "house", "bino")):
+        shapes = """
+        <rect width="900" height="560" fill="url(#sky)"/>
+        <circle cx="730" cy="105" r="48" fill="#ffe08a"/>
+        <path d="M0 470 H900 V560 H0Z" fill="#182a43"/>
+        <g fill="#314967"><rect x="65" y="245" width="130" height="225"/><rect x="230" y="175" width="150" height="295"/><rect x="420" y="225" width="125" height="245"/><rect x="585" y="135" width="170" height="335"/><rect x="785" y="260" width="95" height="210"/></g>
+        <g fill="#f8d98a"><path d="M95 275h24v32H95z M145 275h24v32h-24z M260 210h28v34h-28z M320 210h28v34h-28z M625 175h28v35h-28z M690 175h28v35h-28z"/></g>
+        """
+    else:
+        shapes = """
+        <rect width="900" height="560" fill="url(#sky)"/>
+        <circle cx="450" cy="280" r="155" fill="url(#orb)"/>
+        <circle cx="450" cy="280" r="205" fill="none" stroke="#a8efff" stroke-opacity=".45" stroke-width="2"/>
+        <path d="M0 420 Q180 310 350 420 T700 410 T900 400 V560 H0Z" fill="#253b63"/>
+        <path d="M0 470 Q180 380 360 470 T720 450 T900 455 V560 H0Z" fill="#152b4d"/>
+        <g fill="#fff"><circle cx="120" cy="100" r="4"/><circle cx="245" cy="170" r="3"/><circle cx="720" cy="220" r="4"/><circle cx="810" cy="95" r="3"/></g>
+        """
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560">
+    <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101b3b"/><stop offset="1" stop-color="#4e80a1"/></linearGradient>
+    <radialGradient id="orb"><stop stop-color="#8be9ff"/><stop offset="1" stop-color="#5367c9"/></radialGradient></defs>
+    {shapes}
+    <rect x="24" y="490" width="852" height="48" rx="14" fill="#07111f" fill-opacity=".7"/>
+    <text x="48" y="520" fill="#fff" font-size="19" font-family="Arial,sans-serif">{safe_prompt}</text>
+    <text x="870" y="35" text-anchor="end" fill="#d8f6ff" font-size="13" font-family="Arial,sans-serif">ITKODERS AI • SVG</text>
+    </svg>'''
+    return jsonify(svg=svg, generator="SVG / prompt-based (model emas)")
+
+    
 @app.post("/api/image/analyze")
 def analyze_image():
     f = request.files.get("file")
