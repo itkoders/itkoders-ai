@@ -145,83 +145,109 @@ def answer(message, conversation_id="default"):
     cid = str(conversation_id)
     if not q:
         return "Xabaringizni yozing 🙂"
-    tone = _kind_tone(q)
-    if tone:
-        _remember(cid, raw, tone)
-        return tone
-    history = CONVERSATIONS.get(cid, [])
-    # Short confirmations refer to the immediately preceding explanation.
-    affirmative = q in ("ha", "ha albatta", "ha xohlayman", "ha hohlayman", "mayli", "albatta", "xo'p", "hop", "bo'ladi", "davom")
-    follow_up = affirmative or any(x in q for x in ("nega", "nima uchun", "batafsil", "misol", "davom et", "tushuntir", "yana ayt", "ha xohlayman", "ha hohlayman"))
-    if follow_up and history:
-        previous = history[-1]
-        topic = previous.get("topic")
-        if topic:
-            fact = next((reply for keys, reply in FAQ if keys[0] == topic), previous["assistant"])
-            reply = fact + "\n\nKeling, chuqurroq ko‘ramiz: avval asosiy tushunchani, keyin uning sababi yoki ishlash tartibini, oxirida esa natijasini ajratamiz. Qaysi qismiga misol kerakligini yozing."
-        else:
-            reply = "Albatta, batafsilroq tushuntiraman. Qaysi jumla yoki qismni nazarda tutayotganingizni ayting."
-        _remember(cid, raw, reply, topic)
-        return reply
-    if any(x in q for x in ("salom", "assalomu", "привет", "hello")):
-        reply = "Va alaykum assalom! 😊 Yaxshimisiz? Savolingizni bemalol yozing — imkonim boricha sodda va tushunarli javob beraman."
-        _remember(cid, raw, reply)
-        return reply
-    if any(x in q for x in ("isming", "kimsan", "o'zing haqingda", "seni kim yarat", "kim yaratgan", "openai yarat")):
-        reply = ("Men ITKODERS AI — ITKODERS jamoasi ishlab chiqayotgan loyiha. Meni OpenAI yaratmagan. "
-                 "Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar bilan ishlaydi; mustaqil katta til modeli emasman. "
-                 "IT, dasturlash, matematika, tarix, geografiya va boshqa boshlang‘ich mavzularda yordam bera olaman. "
-                 "Inson emasman va haqiqiy his-tuyg‘ularim yo‘q, lekin hurmatli va tushunarli muloqot qilishga mo‘ljallanganman.")
-        _remember(cid, raw, reply)
-        return reply
-    if any(x in q for x in ("soat", "bugun sana", "sana nech")):
-        reply = "Server vaqti: " + datetime.now().strftime("%Y-%m-%d %H:%M")
-        _remember(cid, raw, reply)
-        return reply
+
     if q.startswith("/forget") or q.startswith("/clear"):
         CONVERSATIONS.pop(cid, None)
         return "Suhbat konteksti tozalandi."
+
+    # Commands are handled before FAQ matching, so short words like "ha"
+    # can never accidentally match an unrelated knowledge-base entry.
     if q.startswith("/apikey"):
         try:
             from api_keys import issue_api_key
             new_key = issue_api_key(owner="telegram:" + cid, label="Telegram foydalanuvchi kaliti", request_limit=1000)
-            return ("🔐 Sizning ITKODERS AI API kalitingiz (1000 so‘rov limiti):\n\n" + new_key +
-                    "\n\nUni xavfsiz saqlang. Bu kalit faqat bir marta ko‘rsatiladi. Uni hech kimga yubormang.")
-        except Exception as exc:
+            return ("🔐 Sizning ITKODERS AI API kalitingiz (1000 so‘rov limiti):\\n\\n" + new_key +
+                    "\\n\\nUni xavfsiz saqlang. Bu kalit faqat bir marta ko‘rsatiladi. Uni hech kimga yubormang.")
+        except Exception:
             log.exception("API kalit yaratilmadi")
             return "API kalit yaratilmadi. Serverda Neon DATABASE_URL sozlanganini tekshirish kerak."
+
     if q.startswith("/start") or q.startswith("/help"):
-        reply = ("Assalomu alaykum! 👋\n\nMen ITKODERS AI — ITKODERS jamoasi ishlab chiqayotgan sun’iy intellekt loyihasiman. "
-                 "Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar asosida ishlaydi; hali ChatGPT darajasidagi mustaqil til modeli emasman.\n\n"
-                 "📚 Mavzular: IT, dasturlash, matematika, tarix, geografiya va umumiy bilimlar.\n"
-                 "🧠 Savolni batafsil yozing, keyin ‘nega?’, ‘misol keltir’ deb davom ettirishingiz mumkin.\n"
-                 "🔑 /apikey — shaxsiy API kalit olish (Neon bazasi sozlangan bo‘lsa).\n"
-                 "🧹 /forget — suhbat kontekstini tozalash.\n"
-                 "API orqali boshqa bot, sayt va ilovalarga ulanish imkoniyati ham mavjud.")
+        reply = ("Assalomu alaykum! 👋\\n\\nMen ITKODERS AI — ITKODERS jamoasi yaratgan yordamchi dasturman. "
+                 "Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar asosida ishlaydi; hali mustaqil katta til modeli emasman.\\n\\n"
+                 "📚 IT, dasturlash, matematika, tarix, geografiya va umumiy bilimlar bo‘yicha yordam beraman. "
+                 "Bilmagan narsamni taxmin qilib aytmayman.\\n"
+                 "💬 Biror javobdan keyin ‘Ha, tushuntir’ yoki ‘Misol keltir’ deb yozsangiz, aynan o‘sha mavzuni davom ettiraman.\\n"
+                 "🔑 /apikey — shaxsiy API kalit olish.\\n"
+                 "🧹 /forget — suhbat kontekstini tozalash.\\n\\n"
+                 "Boshqa bot, sayt va ilovalar ham maxsus API orqali ulanishi mumkin.")
         _remember(cid, raw, reply)
         return reply
+
+    tone = _kind_tone(q)
+    if tone:
+        _remember(cid, raw, tone)
+        return tone
+
+    history = CONVERSATIONS.get(cid, [])
+    affirmative = q in (
+        "ha", "ha albatta", "ha xohlayman", "ha hohlayman", "ha, xohlayman",
+        "ha, hohlayman", "mayli", "albatta", "xo'p", "hop", "bo'ladi",
+        "davom", "tushuntir", "tushuntirib ber", "misol keltir", "misol"
+    )
+    follow_up = affirmative or any(x in q for x in (
+        "nega", "nima uchun", "batafsil", "misol keltir", "davom et",
+        "tushuntir", "yana ayt", "qanday ishlaydi", "sababini ayt"
+    ))
+    if follow_up:
+        previous = history[-1] if history else None
+        if previous and (previous.get("topic") or previous.get("assistant")):
+            subject = previous.get("topic") or previous["assistant"]
+            # The topic is saved as the actual fact, not a keyword. This avoids
+            # looking up the wrong FAQ when aliases or string keys are used.
+            subject = subject.split("\\n\\nXohlasangiz", 1)[0]
+            subject = subject.split("\\n\\nKeling, chuqurroq", 1)[0]
+            reply = (subject + "\\n\\nAlbatta, tushuntiraman. Avval asosiy mazmunini ko‘rib chiqamiz, keyin sababini va oddiy misolini aytaman. "
+                     "Qaysi qismi qiziqtirsa, o‘sha joyini alohida so‘rashingiz mumkin.")
+            _remember(cid, raw, reply, subject)
+            return reply
+        reply = "Albatta. Qaysi mavzuni batafsil tushuntirishimni yozing."
+        _remember(cid, raw, reply)
+        return reply
+
+    if any(x in q for x in ("salom", "assalomu", "привет", "hello")):
+        reply = "Va alaykum assalom! 😊 Yaxshimisiz? Savolingizni bemalol yozing — imkonim boricha sodda va tushunarli javob beraman."
+        _remember(cid, raw, reply)
+        return reply
+
+    if any(x in q for x in ("isming", "kimsan", "o'zing haqingda", "seni kim yarat", "kim yaratgan", "openai yarat", "nimalarni bilasan")):
+        reply = ("Men ITKODERS AI — ITKODERS jamoasi yaratgan dasturiy yordamchiman. "
+                 "Meni OpenAI yaratmagan. Hozircha javoblarim mahalliy bilimlar bazasi va qoidalarga asoslanadi; "
+                 "men mustaqil katta til modeli emasman. IT, dasturlash, matematika, tarix, geografiya va umumiy "
+                 "bilimlar bo‘yicha yordam bera olaman. Inson emasman va haqiqiy his-tuyg‘ularim yo‘q, ammo "
+                 "muloyim, hurmatli va tushunarli muloqot qilish uchun ishlab chiqilganman.")
+        _remember(cid, raw, reply)
+        return reply
+
+    if any(x in q for x in ("soat", "bugun sana", "sana nech")):
+        reply = "Server vaqti: " + datetime.now().strftime("%Y-%m-%d %H:%M")
+        _remember(cid, raw, reply)
+        return reply
+
     candidate = raw.replace(",", ".").replace("×", "*").replace("÷", "/")
-    if len(candidate) <= 80 and any(c.isdigit() for c in candidate) and all(c in "0123456789.+-*/()% \t" for c in candidate):
+    if len(candidate) <= 80 and any(ch.isdigit() for ch in candidate) and all(ch in "0123456789.+-*/()% \\t" for ch in candidate):
         try:
             reply = f"Hisoblaymiz: {candidate} = {safe_math(candidate)}"
             _remember(cid, raw, reply)
             return reply
         except Exception:
             pass
+
     match = _topic_for(q)
     if match:
         topic, fact = match
         if any(x in q for x in ("taqqosla", "farqi", "solishtir")):
-            reply = fact + "\n\nTaqqoslash uchun ikkinchi tushuncha nomini ham yozing — o‘xshash va farqli tomonlarini ajratib beraman."
+            reply = fact + "\\n\\nTaqqoslash uchun ikkinchi tushuncha nomini ham yozing — o‘xshash va farqli tomonlarini ajratib beraman."
         elif any(x in q for x in ("qanday", "qanaqa", "jarayon")):
-            reply = fact + "\n\nBuni jarayon sifatida tushunish uchun shartlar, kechish tartibi va natijani alohida ko‘rib chiqamiz."
+            reply = fact + "\\n\\nBuni jarayon sifatida tushunish uchun shartlar, kechish tartibi va natijani alohida ko‘rib chiqamiz."
         else:
-            reply = fact + "\n\nXohlasangiz, shu mavzuni sabab-oqibat, misol yoki qisqa reja bilan ham tushuntiraman."
-        _remember(cid, raw, reply, topic)
+            reply = fact + "\\n\\nXohlasangiz, shu mavzuni sabab-oqibat, misol yoki qisqa reja bilan ham tushuntiraman."
+        _remember(cid, raw, reply, fact)
         return reply
+
     reply = ("Savolingizni tushundim, lekin hozirgi bilimlar bazamdan ishonchli javob topolmadim. "
              "Taxmin qilib noto‘g‘ri ma’lumot bermayman. Mavzuni biroz aniqroq yozing yoki kerakli kitob/hujjatni yuboring. "
-             "Bu versiyada API’siz qoidalar va bilimlar bazasi ishlaydi; chuqur, erkin tahlil uchun keyinchalik o‘z modelimizni tayyorlashimiz kerak.")
+             "Bu versiyada qoidalar va bilimlar bazasi ishlaydi; chuqur, erkin tahlil uchun keyinchalik o‘z til modelimizni tayyorlashimiz kerak.")
     _remember(cid, raw, reply)
     return reply
 
