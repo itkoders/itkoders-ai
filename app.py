@@ -1,6 +1,7 @@
 import io
 import os
-from flask import Flask, request, jsonify, render_template_string
+from flask import Flask, request, jsonify, render_template_string, send_file
+from PIL import Image, ImageOps, ImageStat
 from pypdf import PdfReader
 from docx import Document
 
@@ -24,7 +25,7 @@ form{display:flex;gap:9px;margin-top:12px}input,button,select,textarea{font:inhe
 </style></head><body><main><div class="brand"><div class="logo">AI</div><div><h1>ITKODERS AI</h1><div class="muted">O‘zbekcha sun’iy intellekt loyihasi</div></div></div>
 <section class="panel"><div id="chat"><div class="msg bot">Assalomu alaykum! PDF faylingizdagi matnni ajratib, shu sahifaning o‘zida ovoz chiqarib o‘qib berishim mumkin.</div></div>
 <form id="chatform"><input id="prompt" aria-label="Xabar" placeholder="Xabaringizni yozing..." autocomplete="off"><button>Yuborish</button></form>
-<div class="tools"><label>🖼️ Rasm tanlash <input id="image" type="file" accept="image/*" hidden></label><label>🎬 Video tanlash <input id="video" type="file" accept="video/*" hidden></label></div><div id="status" role="status"></div>
+<div class="tools"><label>🖼️ Rasm tanlash <input id="image" type="file" accept="image/*" hidden></label><label>🎬 Video tanlash <input id="video" type="file" accept="video/*" hidden></label></div><div id="status" role="status"></div><div id="imagebox" hidden style="margin-top:12px"><img id="preview" alt="Yuklangan rasm" style="max-width:100%;max-height:280px;border-radius:14px;display:block"><div id="imageinfo" class="tag"></div><div class="controls"><select id="imageop" aria-label="Rasm amali"><option value="grayscale">Oq-qora qilish</option><option value="rotate">90° aylantirish</option><option value="thumbnail">Hajmini kichraytirish</option></select><button id="imageprocess">Rasmni qayta ishlash</button><a id="imagedownload" hidden style="color:#8dd8e8;align-self:center" download="itkoders-rasm.png">Natijani saqlash</a></div></div>
 </section>
 <section class="panel reader"><h2>📖 PDF va Word Reader — ovozli o‘qish</h2><p>PDF yoki Word DOCX yuklang, matnini ajrating va ilovaning o‘zida tinglang.</p>
 <label class="filelabel" for="pdf">📄 PDF / Word DOCX tanlash</label><input id="pdf" type="file" accept="application/pdf,.pdf,.docx" hidden>
@@ -36,8 +37,12 @@ form{display:flex;gap:9px;margin-top:12px}input,button,select,textarea{font:inhe
 const chat=document.querySelector('#chat'),status=document.querySelector('#status');
 function add(text,who){let d=document.createElement('div');d.className='msg '+who;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
 document.querySelector('#chatform').addEventListener('submit',async e=>{e.preventDefault();let v=document.querySelector('#prompt').value.trim();if(!v)return;add(v,'user');document.querySelector('#prompt').value='';try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:v,conversation_id:(localStorage.getItem('uzum_chat_id')||(localStorage.setItem('uzum_chat_id',((window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random())),localStorage.getItem('uzum_chat_id')))})});let j=await r.json();add(j.reply||j.error,'bot')}catch(_){add('Server bilan aloqa uzildi.','bot')}});
-async function upload(file){if(!file)return;status.textContent='Fayl yuklanmoqda...';let f=new FormData();f.append('file',file);try{let r=await fetch('/api/upload',{method:'POST',body:f});let j=await r.json();status.textContent=j.message||j.error}catch(_){status.textContent='Yuklashda xatolik yuz berdi.'}}
-document.querySelector('#image').onchange=e=>upload(e.target.files[0]);document.querySelector('#video').onchange=e=>upload(e.target.files[0]);
+async function upload(file){if(!file)return;status.textContent='Video yuklanmoqda...';let f=new FormData();f.append('file',file);try{let r=await fetch('/api/upload',{method:'POST',body:f});let j=await r.json();status.textContent=j.message||j.error}catch(_){status.textContent='Yuklashda xatolik yuz berdi.'}}
+const imageInput=document.querySelector('#image'),imageBox=document.querySelector('#imagebox'),preview=document.querySelector('#preview'),imageInfo=document.querySelector('#imageinfo'),imageDownload=document.querySelector('#imagedownload');
+let selectedImage=null,processedUrl=null;
+imageInput.onchange=async e=>{selectedImage=e.target.files[0];if(!selectedImage)return;if(processedUrl)URL.revokeObjectURL(processedUrl);imageDownload.hidden=true;preview.src=URL.createObjectURL(selectedImage);imageBox.hidden=false;status.textContent='Rasm tahlil qilinmoqda...';const fd=new FormData();fd.append('file',selectedImage);try{const r=await fetch('/api/image/analyze',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.error||'Rasmni tahlil qilib bo‘lmadi');imageInfo.textContent='Format: '+j.format+' · O‘lcham: '+j.width+'×'+j.height+' · Rang turi: '+j.mode+' · O‘rtacha RGB: '+j.average_color.join(', ');status.textContent='Rasm qabul qilindi va texnik tahlil qilindi.'}catch(err){status.textContent=err.message}};
+document.querySelector('#imageprocess').onclick=async()=>{if(!selectedImage){status.textContent='Avval rasm tanlang.';return}const fd=new FormData();fd.append('file',selectedImage);fd.append('operation',document.querySelector('#imageop').value);status.textContent='Rasm qayta ishlanmoqda...';try{const r=await fetch('/api/image/process',{method:'POST',body:fd});if(!r.ok){const j=await r.json();throw new Error(j.error||'Qayta ishlashda xatolik')}const blob=await r.blob();if(processedUrl)URL.revokeObjectURL(processedUrl);processedUrl=URL.createObjectURL(blob);preview.src=processedUrl;imageDownload.href=processedUrl;imageDownload.hidden=false;status.textContent='Tayyor! Natijani saqlash havolasidan foydalaning.'}catch(err){status.textContent=err.message}};
+document.querySelector('#video').onchange=e=>upload(e.target.files[0]);
 const pdfInput=document.querySelector('#pdf'),pdfText=document.querySelector('#pdftext'),pdfStatus=document.querySelector('#pdfstatus');
 pdfInput.onchange=()=>{document.querySelector('#pdfname').textContent=pdfInput.files[0]?.name||'PDF tanlanmagan';pdfStatus.textContent=''};
 document.querySelector('#extract').onclick=async()=>{const file=pdfInput.files[0];if(!file){pdfStatus.textContent='Avval PDF yoki DOCX faylni tanlang.';return}pdfStatus.textContent='PDF matni ajratilmoqda...';const data=new FormData();data.append('file',file);try{const r=await fetch('/api/pdf/extract',{method:'POST',body:data});const j=await r.json();if(!r.ok)throw new Error(j.error||'PDFni o‘qib bo‘lmadi');pdfText.value=j.text;pdfStatus.textContent=j.pages+' sahifa tekshirildi. '+j.characters+' ta belgi ajratildi.'+(j.text?'':' Matn topilmadi — fayl skanerlangan bo‘lishi mumkin.')}catch(e){pdfStatus.textContent=e.message}};
@@ -136,6 +141,60 @@ def extract_pdf():
                        format="PDF" if name.endswith(".pdf") else "DOCX")
     except Exception:
         return jsonify(error="Hujjatni o‘qib bo‘lmadi. Fayl buzilgan, parol bilan himoyalangan yoki skaner bo‘lishi mumkin."), 422
+
+@app.post("/api/image/analyze")
+def analyze_image():
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify(error="Rasm tanlanmagan."), 400
+    try:
+        raw = f.read()
+        if len(raw) > 15 * 1024 * 1024:
+            return jsonify(error="Rasm hajmi 15 MB dan oshmasin."), 413
+        with Image.open(io.BytesIO(raw)) as source:
+            if source.width * source.height > 20_000_000:
+                return jsonify(error="Rasm juda katta. 20 megapikseldan kichik rasm yuboring."), 413
+            image = ImageOps.exif_transpose(source).convert("RGB")
+            stats = ImageStat.Stat(image)
+            average = [int(round(value)) for value in stats.mean]
+            return jsonify(format=source.format or "Noma’lum", width=image.width,
+                           height=image.height, mode=source.mode,
+                           average_color=average,
+                           message="Rasmning texnik ma’lumotlari tahlil qilindi.")
+    except Exception:
+        return jsonify(error="Rasm formati noto‘g‘ri yoki fayl buzilgan."), 422
+
+
+@app.post("/api/image/process")
+def process_image():
+    f = request.files.get("file")
+    operation = (request.form.get("operation") or "").strip()
+    if not f or not f.filename:
+        return jsonify(error="Rasm tanlanmagan."), 400
+    try:
+        raw = f.read()
+        if len(raw) > 15 * 1024 * 1024:
+            return jsonify(error="Rasm hajmi 15 MB dan oshmasin."), 413
+        with Image.open(io.BytesIO(raw)) as source:
+            if source.width * source.height > 20_000_000:
+                return jsonify(error="Rasm juda katta. 20 megapikseldan kichik rasm yuboring."), 413
+            image = ImageOps.exif_transpose(source).convert("RGB")
+        if operation == "grayscale":
+            image = ImageOps.grayscale(image).convert("RGB")
+        elif operation == "rotate":
+            image = image.rotate(90, expand=True)
+        elif operation == "thumbnail":
+            image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+        else:
+            return jsonify(error="Noma’lum rasm amali."), 400
+        output = io.BytesIO()
+        image.save(output, format="PNG", optimize=True)
+        output.seek(0)
+        return send_file(output, mimetype="image/png", as_attachment=True,
+                         download_name="itkoders-rasm.png")
+    except Exception:
+        return jsonify(error="Rasmni qayta ishlashda xatolik yuz berdi."), 422
+
 
 @app.post("/api/upload")
 def upload():
