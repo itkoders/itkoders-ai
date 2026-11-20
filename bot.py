@@ -172,18 +172,18 @@ def answer(message, conversation_id="default"):
         try:
             from api_keys import issue_api_key
             new_key = issue_api_key(owner="telegram:" + cid, label="Telegram foydalanuvchi kaliti", request_limit=1000)
-            return ("🔐 Sizning ITKODERS AI API kalitingiz (1000 so‘rov limiti):\\n\\n" + new_key +
-                    "\\n\\nUni xavfsiz saqlang. Bu kalit faqat bir marta ko‘rsatiladi. Uni hech kimga yubormang.")
+            return ("🔐 Sizning ITKODERS AI API kalitingiz (1000 so‘rov limiti):\n\n" + new_key +
+                    "\n\nUni xavfsiz saqlang. Bu kalit faqat bir marta ko‘rsatiladi. Uni hech kimga yubormang.")
         except Exception as exc:
             log.exception("API kalit yaratilmadi")
             return "API kalit yaratilmadi. Serverda Neon DATABASE_URL sozlanganini tekshirish kerak."
     if q.startswith("/start") or q.startswith("/help"):
-        reply = ("Assalomu alaykum! 👋\\n\\nMen ITKODERS AI — ITKODERS jamoasi ishlab chiqayotgan sun’iy intellekt loyihasiman. "
-                 "Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar asosida ishlaydi; hali ChatGPT darajasidagi mustaqil til modeli emasman.\\n\\n"
-                 "📚 Mavzular: IT, dasturlash, matematika, tarix, geografiya va umumiy bilimlar.\\n"
-                 "🧠 Savolni batafsil yozing, keyin ‘nega?’, ‘misol keltir’ deb davom ettirishingiz mumkin.\\n"
-                 "🔑 /apikey — shaxsiy API kalit olish (Neon bazasi sozlangan bo‘lsa).\\n"
-                 "🧹 /forget — suhbat kontekstini tozalash.\\n"
+        reply = ("Assalomu alaykum! 👋\n\nMen ITKODERS AI — ITKODERS jamoasi ishlab chiqayotgan sun’iy intellekt loyihasiman. "
+                 "Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar asosida ishlaydi; hali ChatGPT darajasidagi mustaqil til modeli emasman.\n\n"
+                 "📚 Mavzular: IT, dasturlash, matematika, tarix, geografiya va umumiy bilimlar.\n"
+                 "🧠 Savolni batafsil yozing, keyin ‘nega?’, ‘misol keltir’ deb davom ettirishingiz mumkin.\n"
+                 "🔑 /apikey — shaxsiy API kalit olish (Neon bazasi sozlangan bo‘lsa).\n"
+                 "🧹 /forget — suhbat kontekstini tozalash.\n"
                  "API orqali boshqa bot, sayt va ilovalarga ulanish imkoniyati ham mavjud.")
         _remember(cid, raw, reply)
         return reply
