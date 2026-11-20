@@ -35,7 +35,7 @@ form{display:flex;gap:9px;margin-top:12px}input,button,select,textarea{font:inhe
 </main><script>
 const chat=document.querySelector('#chat'),status=document.querySelector('#status');
 function add(text,who){let d=document.createElement('div');d.className='msg '+who;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
-document.querySelector('#chatform').addEventListener('submit',async e=>{e.preventDefault();let v=document.querySelector('#prompt').value.trim();if(!v)return;add(v,'user');document.querySelector('#prompt').value='';try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:v})});let j=await r.json();add(j.reply||j.error,'bot')}catch(_){add('Server bilan aloqa uzildi.','bot')}});
+document.querySelector('#chatform').addEventListener('submit',async e=>{e.preventDefault();let v=document.querySelector('#prompt').value.trim();if(!v)return;add(v,'user');document.querySelector('#prompt').value='';try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:v,conversation_id:(localStorage.getItem('uzum_chat_id')||(localStorage.setItem('uzum_chat_id',((window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random())),localStorage.getItem('uzum_chat_id')))})});let j=await r.json();add(j.reply||j.error,'bot')}catch(_){add('Server bilan aloqa uzildi.','bot')}});
 async function upload(file){if(!file)return;status.textContent='Fayl yuklanmoqda...';let f=new FormData();f.append('file',file);try{let r=await fetch('/api/upload',{method:'POST',body:f});let j=await r.json();status.textContent=j.message||j.error}catch(_){status.textContent='Yuklashda xatolik yuz berdi.'}}
 document.querySelector('#image').onchange=e=>upload(e.target.files[0]);document.querySelector('#video').onchange=e=>upload(e.target.files[0]);
 const pdfInput=document.querySelector('#pdf'),pdfText=document.querySelector('#pdftext'),pdfStatus=document.querySelector('#pdfstatus');
@@ -61,7 +61,7 @@ def chat():
     message = (data.get("message") or "").strip()
     if not message:
         return jsonify(error="Xabar bo‘sh."), 400
-    return jsonify(reply=local_answer(message))
+    return jsonify(reply=local_answer(message, conversation_id=(data.get('conversation_id') or 'web')))
 
 @app.post("/api/pdf/extract")
 def extract_pdf():
