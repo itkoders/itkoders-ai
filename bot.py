@@ -17,6 +17,9 @@ TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 API = f"https://api.telegram.org/bot{TOKEN}" if TOKEN else ""
 _started = False
 _lock = threading.Lock()
+# Short-lived conversation context per Telegram chat (RAM only).
+CONVERSATIONS = {}
+CONTEXT_LIMIT = 8
 
 FAQ = [
     (("python", "питон"), "Python — dasturlash tili. Masalan:\n\nism = \"Ali\"\nprint(\"Salom\", ism)\n\nBu kod ekranga Salom Ali chiqaradi."),
@@ -96,36 +99,99 @@ def safe_math(expr):
         raise ValueError("result too large")
     return result
 
-def answer(message):
+def _remember(conversation_id, user_text, assistant_text, topic=None):
+    history = CONVERSATIONS.setdefault(str(conversation_id), [])
+    history.append({"user": user_text[:1000], "assistant": assistant_text[:1800], "topic": topic})
+    del history[:-CONTEXT_LIMIT]
+
+def _topic_for(text):
+    q = text.lower().replace("’", "'").replace("ʻ", "'")
+    padded = " " + q + " "
+    best, best_score = None, 0
+    for keys, reply in FAQ:
+        score = sum(1 for key in keys if key.strip().lower() in padded)
+        if score > best_score:
+            best_score, best = score, (keys[0], reply)
+    return best
+
+def _kind_tone(q):
+    if any(x in q for x in ("rahmat", "tashakkur")):
+        return "Arzimaydi! 😊 Yana nimadir kerak bo‘lsa, bemalol yozing."
+    if any(x in q for x in ("tushunmadim", "tushunmayapman", "qiyin ekan")):
+        return "Hechqisi yo‘q. Keling, buni soddaroq qilib, bosqichma-bosqich tushuntiraman."
+    if any(x in q for x in ("xafa", "kayfiyatim yo'q", "kayfiyatim yo‘q", "charchadim", "xavotir")):
+        return "Buni boshdan kechirish oson emasligini tushunaman. Xohlasangiz, nima bo‘lganini yozing — vaziyatni birga tartib bilan ko‘rib chiqamiz."
+    if any(x in q for x in ("kechir", "uzr")):
+        return "Hechqisi yo‘q. Davom etamiz."
+    return None
+
+def answer(message, conversation_id="default"):
     raw = (message or "").strip()
-    q = raw.lower()
+    q = raw.lower().replace("’", "'").replace("ʻ", "'")
+    cid = str(conversation_id)
     if not q:
         return "Xabaringizni yozing 🙂"
+    tone = _kind_tone(q)
+    if tone:
+        _remember(cid, raw, tone)
+        return tone
+    history = CONVERSATIONS.get(cid, [])
+    follow_up = any(x in q for x in ("nega", "nima uchun", "batafsil", "misol", "davom et", "tushuntir", "yana ayt"))
+    if follow_up and history:
+        previous = history[-1]
+        topic = previous.get("topic")
+        if topic:
+            fact = next((reply for keys, reply in FAQ if keys[0] == topic), previous["assistant"])
+            reply = fact + "\n\nKeling, chuqurroq ko‘ramiz: avval asosiy tushunchani, keyin uning sababi yoki ishlash tartibini, oxirida esa natijasini ajratamiz. Qaysi qismiga misol kerakligini yozing."
+        else:
+            reply = "Albatta, batafsilroq tushuntiraman. Qaysi jumla yoki qismni nazarda tutayotganingizni ayting."
+        _remember(cid, raw, reply, topic)
+        return reply
     if any(x in q for x in ("salom", "assalomu", "привет", "hello")):
-        return "Va alaykum assalom! 🍇 Men UZUM AI V1. Savolingizni yozing."
-    if any(x in q for x in ("isming", "kimsan", "o‘zing haqingda", "o'zing haqingda")):
-        return ("Men UZUM AI V1 — ITKODERS loyihasiman. Hozircha tashqi AI API ishlatmayman; "
-                "mahalliy qoidalar va bilimlar bazasi orqali javob beraman.")
+        reply = "Va alaykum assalom! 😊 Yaxshimisiz? Savolingizni bemalol yozing — imkonim boricha sodda va tushunarli javob beraman."
+        _remember(cid, raw, reply)
+        return reply
+    if any(x in q for x in ("isming", "kimsan", "o'zing haqingda")):
+        reply = ("Men UZUM AI — ITKODERS loyihasiman. Suhbat kontekstini eslab turish va muloyim muloqot qilishga harakat qilaman. "
+                 "Lekin inson emasman, haqiqiy his-tuyg‘ularim yo‘q va hozircha mustaqil katta til modeli emasman.")
+        _remember(cid, raw, reply)
+        return reply
     if any(x in q for x in ("soat", "bugun sana", "sana nech")):
-        return "Server vaqti: " + datetime.now().strftime("%Y-%m-%d %H:%M")
+        reply = "Server vaqti: " + datetime.now().strftime("%Y-%m-%d %H:%M")
+        _remember(cid, raw, reply)
+        return reply
+    if q.startswith("/forget") or q.startswith("/clear"):
+        CONVERSATIONS.pop(cid, None)
+        return "Suhbat konteksti tozalandi."
     if q.startswith("/start") or q.startswith("/help"):
-        return ("Assalomu alaykum! 🍇 UZUM AI V1 ga xush kelibsiz.\n"
-                "Men hozircha oddiy mahalliy bilimlar bazasi va qoidalar bilan ishlayman.\n"
-                "Misollar: Python nima? HTML nima? O‘zbekiston haqida ayt. 12 * 8")
-    # Arithmetic: accept a plain expression only if it contains digits/operators.
+        reply = ("Assalomu alaykum! 😊 Men UZUM AI. Savol bering, tushunmagan joyingizni qayta so‘rang yoki 'misol keltir' deb yozing. "
+                 "Suhbat davomida oldingi mavzuni eslab turaman. /forget — suhbat kontekstini tozalash.")
+        _remember(cid, raw, reply)
+        return reply
     candidate = raw.replace(",", ".").replace("×", "*").replace("÷", "/")
     if len(candidate) <= 80 and any(c.isdigit() for c in candidate) and all(c in "0123456789.+-*/()% \t" for c in candidate):
         try:
-            return f"Javob: {safe_math(candidate)}"
+            reply = f"Hisoblaymiz: {candidate} = {safe_math(candidate)}"
+            _remember(cid, raw, reply)
+            return reply
         except Exception:
             pass
-    padded = " " + q + " "
-    for keys, reply in FAQ:
-        if any(k in padded for k in keys):
-            return reply
-    return ("Bu savol bo‘yicha hozircha mahalliy bilimlar bazamda yetarli ma’lumot yo‘q. "
-            "Men boshqa AI xizmatlarining API'siga ulanmaganman. V1 rivojlangani sari "
-            "o‘z bilimlar bazamizni kengaytiramiz.")
+    match = _topic_for(q)
+    if match:
+        topic, fact = match
+        if any(x in q for x in ("taqqosla", "farqi", "solishtir")):
+            reply = fact + "\n\nTaqqoslash uchun ikkinchi tushuncha nomini ham yozing — o‘xshash va farqli tomonlarini ajratib beraman."
+        elif any(x in q for x in ("qanday", "qanaqa", "jarayon")):
+            reply = fact + "\n\nBuni jarayon sifatida tushunish uchun shartlar, kechish tartibi va natijani alohida ko‘rib chiqamiz."
+        else:
+            reply = fact + "\n\nXohlasangiz, shu mavzuni sabab-oqibat, misol yoki qisqa reja bilan ham tushuntiraman."
+        _remember(cid, raw, reply, topic)
+        return reply
+    reply = ("Savolingizni tushundim, lekin hozirgi bilimlar bazamdan ishonchli javob topolmadim. "
+             "Taxmin qilib noto‘g‘ri ma’lumot bermayman. Mavzuni biroz aniqroq yozing yoki kerakli kitob/hujjatni yuboring. "
+             "Bu versiyada API’siz qoidalar va bilimlar bazasi ishlaydi; chuqur, erkin tahlil uchun keyinchalik o‘z modelimizni tayyorlashimiz kerak.")
+    _remember(cid, raw, reply)
+    return reply
 
 def telegram(method, payload=None, timeout=35):
     response = requests.post(f"{API}/{method}", json=payload or {}, timeout=timeout)
@@ -159,7 +225,7 @@ def polling_loop():
                 try:
                     telegram("sendMessage", {
                         "chat_id": chat_id,
-                        "text": answer(msg["text"]),
+                        "text": answer(msg["text"], conversation_id=chat_id),
                         "reply_to_message_id": msg.get("message_id"),
                     }, timeout=15)
                 except Exception:
