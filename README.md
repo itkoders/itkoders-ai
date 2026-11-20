@@ -30,3 +30,25 @@ Bot Flask serveri ishga tushganda alohida daemon thread ichida Telegram long-pol
 
 ## Maxfiylik
 Telegram tokenini faqat Render → Environment bo‘limiga kiriting. Uni chatga, kodga yoki GitHub fayllariga joylamang.
+
+
+## ITKODERS AI API (V1)
+- `POST /api/v1/chat` — API kalit bilan savol yuborish.
+- `POST /api/keys` — admin yangi kalit yaratadi (X-ITKODERS-ADMIN-KEY).
+- `GET /api/keys` — kalitlar ro'yxati; `DELETE /api/keys/<id>` — kalitni bekor qilish.
+- Telegram foydalanuvchisi `/apikey` yuborib 1000 so'rovli shaxsiy kalit olishi mumkin.
+- Kalitlar PostgreSQL/Neon bazasida faqat SHA-256 xesh ko'rinishida saqlanadi; to'liq kalit faqat yaratilganda ko'rsatiladi.
+
+### Kerakli Render Environment
+- `DATABASE_URL`: Neon PostgreSQL ulanish satri.
+- `ITKODERS_ADMIN_KEY`: uzun, tasodifiy admin maxfiy kaliti.
+- `TELEGRAM_BOT_TOKEN`: Telegram bot tokeni.
+
+### API misoli
+```bash
+curl -X POST https://itkoders-ai.onrender.com/api/v1/chat \
+  -H "Authorization: Bearer itk_live_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Python nima?"}'
+```
+API kalitni hech qachon brauzer frontend kodi yoki ochiq GitHub repozitoriyga joylamang. Serverdan-serverga so'rov yuboring.
