@@ -1,32 +1,45 @@
+import io
 import os
 from flask import Flask, request, jsonify, render_template_string
-from werkzeug.utils import secure_filename
+from pypdf import PdfReader
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
-UPLOAD_DIR = os.environ.get("UPLOAD_DIR", "/tmp/itkoders_uploads")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 PAGE = """<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ITKODERS AI</title><style>
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080d18;color:#eef4ff;font:16px system-ui}
-main{max-width:850px;margin:0 auto;padding:28px 16px}.brand{display:flex;gap:12px;align-items:center}
+main{max-width:850px;margin:0 auto;padding:24px 16px}.brand{display:flex;gap:12px;align-items:center}
 .logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#16c7d9,#645bff);display:grid;place-items:center;font-weight:900}
-h1{font-size:24px;margin:0}.muted{color:#94a3b8}.panel{margin-top:22px;padding:20px;border:1px solid #263449;border-radius:20px;background:#111a2b}
-#chat{height:330px;overflow:auto;display:flex;flex-direction:column;gap:12px}.msg{padding:12px 14px;border-radius:14px;max-width:90%;white-space:pre-wrap}.bot{background:#1d2b43;align-self:flex-start}.user{background:#174e69;align-self:flex-end}
-form{display:flex;gap:9px;margin-top:12px}input,button{font:inherit;border-radius:12px;border:1px solid #34445c;padding:12px;background:#0c1525;color:#fff}#prompt{flex:1;min-width:0}button{background:#176b89;border:0;font-weight:700;cursor:pointer}.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.tools label{padding:10px 13px;border:1px solid #34445c;border-radius:12px;cursor:pointer}.tools input{max-width:100%}#status{margin-top:12px;color:#8dd8e8;font-size:14px}
-</style></head><body><main><div class="brand"><div class="logo">AI</div><div><h1>ITKODERS AI</h1><div class="muted">O‘zbekcha sun’iy intellekt loyihasi · 1-versiya</div></div></div>
-<section class="panel"><div id="chat"><div class="msg bot">Assalomu alaykum! Men ITKODERS AI loyihasining ilk sinov versiyasiman. Hozircha matnli suhbat va fayl qabul qilish ishlaydi.</div></div>
-<form id="chatform"><input id="prompt" placeholder="Xabaringizni yozing..." autocomplete="off"><button>Yuborish</button></form>
-<div class="tools"><label>🖼️ Rasm tanlash <input id="image" type="file" accept="image/*" hidden></label><label>🎬 Video tanlash <input id="video" type="file" accept="video/*" hidden></label></div><div id="status"></div>
-</section><p class="muted">Eslatma: rasm/video faylini qabul qilish mavjud. Mazmunini AI orqali tahlil qilish keyingi bosqichda ko‘p modalli model ulangandan so‘ng yoqiladi.</p>
+h1{font-size:24px;margin:0}.muted{color:#94a3b8}.panel{margin-top:20px;padding:18px;border:1px solid #263449;border-radius:20px;background:#111a2b}
+#chat{height:220px;overflow:auto;display:flex;flex-direction:column;gap:12px}.msg{padding:12px 14px;border-radius:14px;max-width:90%;white-space:pre-wrap}.bot{background:#1d2b43;align-self:flex-start}.user{background:#174e69;align-self:flex-end}
+form{display:flex;gap:9px;margin-top:12px}input,button,select,textarea{font:inherit;border-radius:12px;border:1px solid #34445c;padding:12px;background:#0c1525;color:#fff}#prompt{flex:1;min-width:0}button{background:#176b89;border:0;font-weight:700;cursor:pointer;min-height:44px}.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.tools label,.filelabel{padding:10px 13px;border:1px solid #34445c;border-radius:12px;cursor:pointer;display:inline-block}.tools input{max-width:100%}#status{margin-top:12px;color:#8dd8e8;font-size:14px}
+.reader{margin-top:20px}.reader h2{font-size:19px;margin:0 0 8px}.reader p{color:#94a3b8;margin:0 0 14px}.reader textarea{width:100%;min-height:230px;resize:vertical;line-height:1.6}.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.controls button{flex:1}.controls select{min-width:150px}.tag{font-size:12px;color:#8dd8e8;margin-top:8px}
+</style></head><body><main><div class="brand"><div class="logo">AI</div><div><h1>ITKODERS AI</h1><div class="muted">O‘zbekcha sun’iy intellekt loyihasi</div></div></div>
+<section class="panel"><div id="chat"><div class="msg bot">Assalomu alaykum! PDF faylingizdagi matnni ajratib, shu sahifaning o‘zida ovoz chiqarib o‘qib berishim mumkin.</div></div>
+<form id="chatform"><input id="prompt" aria-label="Xabar" placeholder="Xabaringizni yozing..." autocomplete="off"><button>Yuborish</button></form>
+<div class="tools"><label>🖼️ Rasm tanlash <input id="image" type="file" accept="image/*" hidden></label><label>🎬 Video tanlash <input id="video" type="file" accept="video/*" hidden></label></div><div id="status" role="status"></div>
+</section>
+<section class="panel reader"><h2>📖 PDF Reader — ovozli o‘qish</h2><p>PDF yuklang, matnini ajrating va ilovaning o‘zida tinglang.</p>
+<label class="filelabel" for="pdf">📄 PDF faylni tanlash</label><input id="pdf" type="file" accept="application/pdf,.pdf" hidden>
+<div id="pdfname" class="tag">PDF tanlanmagan</div><div class="controls"><button id="extract">Matnni ajratish</button><button id="speak">▶ O‘qish</button><button id="pause">⏸ Pauza</button><button id="resume">Davom etish</button><button id="stop">⏹ To‘xtatish</button></div>
+<div class="controls"><label for="rate">O‘qish tezligi</label><select id="rate"><option value="0.8">Sekin</option><option value="1" selected>Oddiy</option><option value="1.2">Tezroq</option><option value="1.5">Tez</option></select><label for="voice">Ovoz</label><select id="voice"><option value="">Avtomatik (o‘zbekcha)</option></select></div>
+<textarea id="pdftext" aria-label="PDF matni" placeholder="Ajratilgan PDF matni shu yerda ko‘rinadi..."></textarea><div id="pdfstatus" class="tag" role="status"></div>
+</section><p class="muted">Eslatma: matnli PDF fayllar qo‘llab-quvvatlanadi. Skaner qilingan PDF rasmlaridan matn olish uchun OCR keyingi bosqichda qo‘shiladi. Ovoz qurilmangiz va brauzeringizdagi mavjud nutq ovozlariga bog‘liq.</p>
 </main><script>
 const chat=document.querySelector('#chat'),status=document.querySelector('#status');
 function add(text,who){let d=document.createElement('div');d.className='msg '+who;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
 document.querySelector('#chatform').addEventListener('submit',async e=>{e.preventDefault();let v=document.querySelector('#prompt').value.trim();if(!v)return;add(v,'user');document.querySelector('#prompt').value='';try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:v})});let j=await r.json();add(j.reply||j.error,'bot')}catch(_){add('Server bilan aloqa uzildi.','bot')}});
 async function upload(file){if(!file)return;status.textContent='Fayl yuklanmoqda...';let f=new FormData();f.append('file',file);try{let r=await fetch('/api/upload',{method:'POST',body:f});let j=await r.json();status.textContent=j.message||j.error}catch(_){status.textContent='Yuklashda xatolik yuz berdi.'}}
 document.querySelector('#image').onchange=e=>upload(e.target.files[0]);document.querySelector('#video').onchange=e=>upload(e.target.files[0]);
+const pdfInput=document.querySelector('#pdf'),pdfText=document.querySelector('#pdftext'),pdfStatus=document.querySelector('#pdfstatus');
+pdfInput.onchange=()=>{document.querySelector('#pdfname').textContent=pdfInput.files[0]?.name||'PDF tanlanmagan';pdfStatus.textContent=''};
+document.querySelector('#extract').onclick=async()=>{const file=pdfInput.files[0];if(!file){pdfStatus.textContent='Avval PDF faylni tanlang.';return}pdfStatus.textContent='PDF matni ajratilmoqda...';const data=new FormData();data.append('file',file);try{const r=await fetch('/api/pdf/extract',{method:'POST',body:data});const j=await r.json();if(!r.ok)throw new Error(j.error||'PDFni o‘qib bo‘lmadi');pdfText.value=j.text;pdfStatus.textContent=j.pages+' sahifa tekshirildi. '+j.characters+' ta belgi ajratildi.'+(j.text?'':' Matn topilmadi — fayl skanerlangan bo‘lishi mumkin.')}catch(e){pdfStatus.textContent=e.message}};
+function loadVoices(){const select=document.querySelector('#voice');const old=select.value;select.innerHTML='<option value="">Avtomatik (o‘zbekcha)</option>';if(!('speechSynthesis'in window))return; speechSynthesis.getVoices().forEach((v,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=v.name+' ('+v.lang+')';select.appendChild(o)});select.value=old}
+if('speechSynthesis'in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+document.querySelector('#speak').onclick=()=>{const text=pdfText.value.trim();if(!text){pdfStatus.textContent='Avval PDF matnini ajrating.';return}if(!('speechSynthesis'in window)){pdfStatus.textContent='Bu brauzer ovozli o‘qishni qo‘llamaydi.';return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='uz-UZ';u.rate=Number(document.querySelector('#rate').value);const idx=document.querySelector('#voice').value;if(idx!==''&&speechSynthesis.getVoices()[Number(idx)])u.voice=speechSynthesis.getVoices()[Number(idx)];u.onend=()=>pdfStatus.textContent='O‘qish tugadi.';u.onerror=()=>pdfStatus.textContent='Ovozli o‘qishda xatolik. Boshqa ovozni tanlab ko‘ring.';speechSynthesis.speak(u);pdfStatus.textContent='Ovozli o‘qish boshlandi.'};
+document.querySelector('#pause').onclick=()=>speechSynthesis.pause();document.querySelector('#resume').onclick=()=>speechSynthesis.resume();document.querySelector('#stop').onclick=()=>speechSynthesis.cancel();
 </script></body></html>"""
 
 @app.get("/")
@@ -35,7 +48,7 @@ def home():
 
 @app.get("/health")
 def health():
-    return jsonify(status="ok", app="ITKODERS AI", version="0.1.0")
+    return jsonify(status="ok", app="ITKODERS AI", version="0.2.0")
 
 @app.post("/api/chat")
 def chat():
@@ -44,7 +57,7 @@ def chat():
     if not message:
         return jsonify(error="Xabar bo‘sh."), 400
     reply = ("Savolingizni qabul qildim. Hozirgi sinov versiyasida javoblar oddiy mahalliy qoidalar asosida beriladi. "
-             "Haqiqiy mustaqil AI javoblari uchun keyingi bosqichda ochiq modelni serverga joylash yoki ruxsat etilgan model xizmatini ulash kerak.")
+             "Haqiqiy AI javoblari uchun ochiq modelni mos serverga joylash yoki model xizmatini ulash kerak.")
     low = message.lower()
     if any(x in low for x in ["salom", "assalomu"]):
         reply = "Va alaykum assalom! ITKODERS AI sinov versiyasiga xush kelibsiz."
@@ -52,26 +65,45 @@ def chat():
         reply = "Mening nomim ITKODERS AI."
     return jsonify(reply=reply)
 
+@app.post("/api/pdf/extract")
+def extract_pdf():
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify(error="PDF fayl tanlanmagan."), 400
+    if not f.filename.lower().endswith(".pdf"):
+        return jsonify(error="Faqat PDF fayl yuboring."), 415
+    try:
+        reader = PdfReader(io.BytesIO(f.read()), strict=False)
+        pages = []
+        for page in reader.pages:
+            pages.append(page.extract_text() or "")
+        text = "\n\n".join(pages).strip()
+        return jsonify(text=text, pages=len(reader.pages), characters=len(text))
+    except Exception:
+        return jsonify(error="PDF faylni o‘qib bo‘lmadi. Fayl buzilgan yoki himoyalangan bo‘lishi mumkin."), 422
+
 @app.post("/api/upload")
 def upload():
     f = request.files.get("file")
     if not f or not f.filename:
         return jsonify(error="Fayl tanlanmagan."), 400
+    from werkzeug.utils import secure_filename
     name = secure_filename(f.filename)
     ext = os.path.splitext(name)[1].lower()
     allowed = {".png",".jpg",".jpeg",".webp",".gif",".mp4",".mov",".webm",".m4v"}
     if ext not in allowed:
         return jsonify(error="Faqat rasm yoki video fayl yuboring."), 415
-    path = os.path.join(UPLOAD_DIR, name)
-    # Avoid overwriting an earlier upload with the same name.
+    upload_dir = os.environ.get("UPLOAD_DIR", "/tmp/itkoders_uploads")
+    os.makedirs(upload_dir, exist_ok=True)
+    path = os.path.join(upload_dir, name)
     stem, suffix = os.path.splitext(name)
     i = 1
     while os.path.exists(path):
-        path = os.path.join(UPLOAD_DIR, f"{stem}_{i}{suffix}")
+        path = os.path.join(upload_dir, f"{stem}_{i}{suffix}")
         i += 1
     f.save(path)
     kind = "Rasm" if ext in {".png",".jpg",".jpeg",".webp",".gif"} else "Video"
-    return jsonify(message=f"{kind} qabul qilindi ({os.path.getsize(path)} bayt). Hozircha fayl saqlandi, mazmuniy AI tahlili hali ulanmagan.")
+    return jsonify(message=f"{kind} qabul qilindi ({os.path.getsize(path)} bayt). Mazmuniy AI tahlili hali ulanmagan.")
 
 @app.errorhandler(413)
 def too_large(_):
