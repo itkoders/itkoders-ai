@@ -2,12 +2,13 @@ import io
 import os
 from flask import Flask, request, jsonify, render_template_string
 from pypdf import PdfReader
+from docx import Document
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
 
 # Start the API-free Telegram bot when TELEGRAM_BOT_TOKEN is configured.
-from bot import start_bot
+from bot import start_bot, answer as local_answer
 start_bot()
 
 PAGE = """<!doctype html>
@@ -25,8 +26,8 @@ form{display:flex;gap:9px;margin-top:12px}input,button,select,textarea{font:inhe
 <form id="chatform"><input id="prompt" aria-label="Xabar" placeholder="Xabaringizni yozing..." autocomplete="off"><button>Yuborish</button></form>
 <div class="tools"><label>🖼️ Rasm tanlash <input id="image" type="file" accept="image/*" hidden></label><label>🎬 Video tanlash <input id="video" type="file" accept="video/*" hidden></label></div><div id="status" role="status"></div>
 </section>
-<section class="panel reader"><h2>📖 PDF Reader — ovozli o‘qish</h2><p>PDF yuklang, matnini ajrating va ilovaning o‘zida tinglang.</p>
-<label class="filelabel" for="pdf">📄 PDF faylni tanlash</label><input id="pdf" type="file" accept="application/pdf,.pdf" hidden>
+<section class="panel reader"><h2>📖 PDF va Word Reader — ovozli o‘qish</h2><p>PDF yoki Word DOCX yuklang, matnini ajrating va ilovaning o‘zida tinglang.</p>
+<label class="filelabel" for="pdf">📄 PDF / Word DOCX tanlash</label><input id="pdf" type="file" accept="application/pdf,.pdf,.docx" hidden>
 <div id="pdfname" class="tag">PDF tanlanmagan</div><div class="controls"><button id="extract">Matnni ajratish</button><button id="speak">▶ O‘qish</button><button id="pause">⏸ Pauza</button><button id="resume">Davom etish</button><button id="stop">⏹ To‘xtatish</button></div>
 <div class="controls"><label for="rate">O‘qish tezligi</label><select id="rate"><option value="0.8">Sekin</option><option value="1" selected>Oddiy</option><option value="1.2">Tezroq</option><option value="1.5">Tez</option></select><label for="voice">Ovoz</label><select id="voice"><option value="">Avtomatik (o‘zbekcha)</option></select></div>
 <textarea id="pdftext" aria-label="PDF matni" placeholder="Ajratilgan PDF matni shu yerda ko‘rinadi..."></textarea><div id="pdfstatus" class="tag" role="status"></div>
@@ -39,7 +40,7 @@ async function upload(file){if(!file)return;status.textContent='Fayl yuklanmoqda
 document.querySelector('#image').onchange=e=>upload(e.target.files[0]);document.querySelector('#video').onchange=e=>upload(e.target.files[0]);
 const pdfInput=document.querySelector('#pdf'),pdfText=document.querySelector('#pdftext'),pdfStatus=document.querySelector('#pdfstatus');
 pdfInput.onchange=()=>{document.querySelector('#pdfname').textContent=pdfInput.files[0]?.name||'PDF tanlanmagan';pdfStatus.textContent=''};
-document.querySelector('#extract').onclick=async()=>{const file=pdfInput.files[0];if(!file){pdfStatus.textContent='Avval PDF faylni tanlang.';return}pdfStatus.textContent='PDF matni ajratilmoqda...';const data=new FormData();data.append('file',file);try{const r=await fetch('/api/pdf/extract',{method:'POST',body:data});const j=await r.json();if(!r.ok)throw new Error(j.error||'PDFni o‘qib bo‘lmadi');pdfText.value=j.text;pdfStatus.textContent=j.pages+' sahifa tekshirildi. '+j.characters+' ta belgi ajratildi.'+(j.text?'':' Matn topilmadi — fayl skanerlangan bo‘lishi mumkin.')}catch(e){pdfStatus.textContent=e.message}};
+document.querySelector('#extract').onclick=async()=>{const file=pdfInput.files[0];if(!file){pdfStatus.textContent='Avval PDF yoki DOCX faylni tanlang.';return}pdfStatus.textContent='PDF matni ajratilmoqda...';const data=new FormData();data.append('file',file);try{const r=await fetch('/api/pdf/extract',{method:'POST',body:data});const j=await r.json();if(!r.ok)throw new Error(j.error||'PDFni o‘qib bo‘lmadi');pdfText.value=j.text;pdfStatus.textContent=j.pages+' sahifa tekshirildi. '+j.characters+' ta belgi ajratildi.'+(j.text?'':' Matn topilmadi — fayl skanerlangan bo‘lishi mumkin.')}catch(e){pdfStatus.textContent=e.message}};
 function loadVoices(){const select=document.querySelector('#voice');const old=select.value;select.innerHTML='<option value="">Avtomatik (o‘zbekcha)</option>';if(!('speechSynthesis'in window))return; speechSynthesis.getVoices().forEach((v,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=v.name+' ('+v.lang+')';select.appendChild(o)});select.value=old}
 if('speechSynthesis'in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 document.querySelector('#speak').onclick=()=>{const text=pdfText.value.trim();if(!text){pdfStatus.textContent='Avval PDF matnini ajrating.';return}if(!('speechSynthesis'in window)){pdfStatus.textContent='Bu brauzer ovozli o‘qishni qo‘llamaydi.';return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='uz-UZ';u.rate=Number(document.querySelector('#rate').value);const idx=document.querySelector('#voice').value;if(idx!==''&&speechSynthesis.getVoices()[Number(idx)])u.voice=speechSynthesis.getVoices()[Number(idx)];u.onend=()=>pdfStatus.textContent='O‘qish tugadi.';u.onerror=()=>pdfStatus.textContent='Ovozli o‘qishda xatolik. Boshqa ovozni tanlab ko‘ring.';speechSynthesis.speak(u);pdfStatus.textContent='Ovozli o‘qish boshlandi.'};
@@ -60,31 +61,31 @@ def chat():
     message = (data.get("message") or "").strip()
     if not message:
         return jsonify(error="Xabar bo‘sh."), 400
-    reply = ("Savolingizni qabul qildim. Hozirgi sinov versiyasida javoblar oddiy mahalliy qoidalar asosida beriladi. "
-             "Haqiqiy AI javoblari uchun ochiq modelni mos serverga joylash yoki model xizmatini ulash kerak.")
-    low = message.lower()
-    if any(x in low for x in ["salom", "assalomu"]):
-        reply = "Va alaykum assalom! ITKODERS AI sinov versiyasiga xush kelibsiz."
-    elif "isming" in low:
-        reply = "Mening nomim ITKODERS AI."
-    return jsonify(reply=reply)
+    return jsonify(reply=local_answer(message))
 
 @app.post("/api/pdf/extract")
 def extract_pdf():
     f = request.files.get("file")
     if not f or not f.filename:
-        return jsonify(error="PDF fayl tanlanmagan."), 400
-    if not f.filename.lower().endswith(".pdf"):
-        return jsonify(error="Faqat PDF fayl yuboring."), 415
+        return jsonify(error="PDF yoki Word DOCX fayl tanlanmagan."), 400
+    name = f.filename.lower()
     try:
-        reader = PdfReader(io.BytesIO(f.read()), strict=False)
-        pages = []
-        for page in reader.pages:
-            pages.append(page.extract_text() or "")
-        text = "\n\n".join(pages).strip()
-        return jsonify(text=text, pages=len(reader.pages), characters=len(text))
+        if name.endswith(".pdf"):
+            reader = PdfReader(io.BytesIO(f.read()), strict=False)
+            parts = [page.extract_text() or "" for page in reader.pages]
+            page_count = len(reader.pages)
+        elif name.endswith(".docx"):
+            doc = Document(io.BytesIO(f.read()))
+            parts = [p.text for p in doc.paragraphs if p.text.strip()]
+            parts.extend(" | ".join(cell.text for cell in row.cells) for table in doc.tables for row in table.rows)
+            page_count = len(parts)
+        else:
+            return jsonify(error="PDF va Word DOCX formatlari qo‘llanadi. Eski .doc formati qo‘llanmaydi."), 415
+        full_text = "\n\n".join(parts).strip()
+        return jsonify(text=full_text, pages=page_count, characters=len(full_text),
+                       format="PDF" if name.endswith(".pdf") else "DOCX")
     except Exception:
-        return jsonify(error="PDF faylni o‘qib bo‘lmadi. Fayl buzilgan yoki himoyalangan bo‘lishi mumkin."), 422
+        return jsonify(error="Hujjatni o‘qib bo‘lmadi. Fayl buzilgan, parol bilan himoyalangan yoki skaner bo‘lishi mumkin."), 422
 
 @app.post("/api/upload")
 def upload():
