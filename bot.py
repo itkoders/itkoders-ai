@@ -43,8 +43,9 @@ def safe_math(expr):
             raise ValueError("unsupported expression")
         if isinstance(node, ast.Constant) and (not isinstance(node.value, (int, float)) or abs(node.value) > 10**12):
             raise ValueError("invalid number")
-        if isinstance(node, ast.Pow) and isinstance(node, ast.Pow):
-            pass
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            if not isinstance(node.right, ast.Constant) or not isinstance(node.right.value, (int, float)) or abs(node.right.value) > 10:
+                raise ValueError("exponent too large")
     result = eval(compile(tree, "<math>", "eval"), {"__builtins__": {}}, {})
     if isinstance(result, complex) or abs(result) > 10**100:
         raise ValueError("result too large")
