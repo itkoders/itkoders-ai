@@ -63,6 +63,56 @@ def chat():
         return jsonify(error="Xabar bo‘sh."), 400
     return jsonify(reply=local_answer(message, conversation_id=(data.get('conversation_id') or 'web')))
 
+def _bearer_token():
+    value = request.headers.get("Authorization", "")
+    return value[7:].strip() if value.lower().startswith("bearer ") else ""
+
+@app.route("/api/keys", methods=["GET", "POST"])
+def manage_api_keys():
+    from api_keys import admin_key_valid, issue_api_key, list_api_keys
+    if not admin_key_valid(request.headers.get("X-ITKODERS-ADMIN-KEY", "")):
+        return jsonify(error="Admin ruxsati talab qilinadi."), 401
+    try:
+        if request.method == "GET":
+            return jsonify(keys=list_api_keys())
+        data = request.get_json(silent=True) or {}
+        owner = str(data.get("owner", "")).strip()
+        label = str(data.get("label", "API key")).strip()
+        limit_count = int(data.get("request_limit", 1000))
+        key = issue_api_key(owner, label, limit_count)
+        return jsonify(api_key=key, warning="Kalit faqat hozir ko‘rsatiladi. Uni xavfsiz saqlang."), 201
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except Exception:
+        app.logger.exception("API key boshqaruvi xatosi")
+        return jsonify(error="API key bazasi ishlamayapti. DATABASE_URL/Neon sozlamasini tekshiring."), 503
+
+@app.delete("/api/keys/<int:key_id>")
+def revoke_api_key_route(key_id):
+    from api_keys import admin_key_valid, revoke_api_key
+    if not admin_key_valid(request.headers.get("X-ITKODERS-ADMIN-KEY", "")):
+        return jsonify(error="Admin ruxsati talab qilinadi."), 401
+    try:
+        if not revoke_api_key(key_id):
+            return jsonify(error="Faol kalit topilmadi."), 404
+        return jsonify(status="revoked", id=key_id)
+    except Exception:
+        app.logger.exception("API key bekor qilish xatosi")
+        return jsonify(error="API key bazasiga ulanib bo‘lmadi."), 503
+
+@app.post("/api/v1/chat")
+def public_api_chat():
+    from api_keys import authenticate_api_key
+    identity = authenticate_api_key(_bearer_token())
+    if not identity:
+        return jsonify(error="API kalit noto‘g‘ri, bekor qilingan yoki limiti tugagan."), 401
+    data = request.get_json(silent=True) or {}
+    message = (data.get("message") or "").strip()
+    if not message:
+        return jsonify(error="message maydoni bo‘sh bo‘lmasin."), 400
+    reply = local_answer(message, conversation_id="api:" + str(identity["owner"]))
+    return jsonify(reply=reply, remaining_requests=identity["remaining"])
+
 @app.post("/api/pdf/extract")
 def extract_pdf():
     f = request.files.get("file")
