@@ -4,7 +4,7 @@ from flask import Flask, request, jsonify, render_template_string
 from pypdf import PdfReader
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024\n\n# Start the API-free Telegram bot when TELEGRAM_BOT_TOKEN is configured.\nfrom bot import start_bot\nstart_bot()
 
 PAGE = """<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
