@@ -25,7 +25,10 @@ Bot Flask serveri ishga tushganda alohida daemon thread ichida Telegram long-pol
 - Telefon va kompyuterga mos chat interfeysi.
 - Matnli PDF fayldan matn ajratish: POST /api/pdf/extract.
 - Brauzer ovozlari orqali PDF matnini o‘qish.
-- Rasm va video fayllarni 25 MB gacha qabul qilish (hozircha AI tahlili yo‘q).
+- Rasm texnik tahlili: format, o‘lcham, rang rejimi va o‘rtacha RGB ranglarini ko‘rsatish (`POST /api/image/analyze`).
+- Rasmni oq-qora qilish, 90° aylantirish va 1024 px gacha kichraytirish (`POST /api/image/process`).
+- Video fayllarni 25 MB gacha qabul qilish; video mazmunini AI orqali tahlil qilish hali ulanmagan.
+- Rasm mazmunini inson kabi tanish yoki yangi rasm generatsiya qilish hozircha mavjud emas; buning uchun alohida ko‘rish/generatsiya modeli kerak.
 - Health endpoint: /health
 
 ## Maxfiylik
