@@ -8,10 +8,14 @@ from datetime import datetime, timezone
 import psycopg
 
 def _connect():
-    dsn = os.getenv("DATABASE_URL", "").strip()
+    # Render PostgreSQL ulanmasi; DATABASE_URL Render SQL bazasiga bog'lanadi.
+    dsn = (os.getenv("DATABASE_URL") or os.getenv("RENDER_DATABASE_URL") or "").strip()
     if not dsn:
-        raise RuntimeError("DATABASE_URL sozlanmagan. Neon PostgreSQL ulang.")
-    return psycopg.connect(dsn)
+        raise RuntimeError("Render PostgreSQL ulanmasi topilmadi. Render Environment bo'limida Internal Database URL qiymatini DATABASE_URL ga ulang.")
+    if dsn.startswith("postgres://"):
+        dsn = "postgresql://" + dsn[len("postgres://"):]
+    return psycopg.connect(dsn, connect_timeout=10)
+
 
 def _init(conn):
     conn.execute("""
@@ -27,6 +31,13 @@ def _init(conn):
             requests_used BIGINT NOT NULL DEFAULT 0
         )
     """)
+
+def database_status():
+    with _connect() as conn:
+        _init(conn)
+        conn.execute("SELECT 1")
+    return True
+
 
 def issue_api_key(owner, label="API key", request_limit=1000):
     if not owner or int(request_limit) < 1:
