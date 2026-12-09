@@ -332,10 +332,15 @@ def polling_loop():
                         "text": answer(msg["text"], conversation_id=chat_id),
                         "reply_to_message_id": msg.get("message_id"),
                     }, timeout=15)
-                except Exception:
-                    log.exception("Xabar yuborilmadi")
-        except Exception:
-            log.exception("Telegram polling xatosi; qayta uriniladi")
+                except Exception as exc:
+                    log.error("Telegram xabarini yuborishda xatolik (%s)", type(exc).__name__)
+        except Exception as exc:
+            status_code = getattr(getattr(exc, "response", None), "status_code", None)
+            if status_code == 409:
+                log.warning("Telegram polling to‘qnashuvi (409): boshqa jarayon shu botdan foydalanmoqda.")
+                time.sleep(10)
+                continue
+            log.error("Telegram polling xatosi (%s); qayta uriniladi", type(exc).__name__)
             time.sleep(backoff)
             backoff = min(backoff * 2, 30)
 
