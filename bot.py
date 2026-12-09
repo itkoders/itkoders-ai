@@ -1,4 +1,4 @@
-"""UZUM AI V1 — Telegram bot with a local, API-free rule engine.
+"""ITKODERS AI — Telegram bot with a local, API-free rule engine.
 
 This is deliberately transparent: it is a small rule/knowledge engine, not a trained
 large language model. It never calls third-party AI APIs.
@@ -12,7 +12,7 @@ from datetime import datetime
 
 import requests
 
-log = logging.getLogger("uzum_bot")
+log = logging.getLogger("itkoders_ai_bot")
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 API = f"https://api.telegram.org/bot{TOKEN}" if TOKEN else ""
 _started = False
@@ -28,7 +28,7 @@ FAQ = [
     (("javascript", " js "), "JavaScript veb-sahifaga interaktivlik qo‘shadi va server tomonida ham ishlashi mumkin."),
     (("render",), "Render — ilova va serverlarni internetda joylashtirish uchun bulutli hosting platformasi."),
     (("github",), "GitHub — kodni saqlash, versiyalarni boshqarish va jamoa bilan ishlash platformasi."),
-    (("uzum ai", "uzumai"), "Men UZUM AI V1 — ITKODERS yaratgan, hozircha mahalliy qoidalar va bilimlar bazasi bilan ishlaydigan ilk botman."),
+    (("itkoders ai", "itkodersai", "uzum ai", "uzumai"), "Men ITKODERS AI — ITKODERS jamoasi yaratgan yordamchiman. Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar asosida ishlaydi."),
     (("quyosh",), "Quyosh — Yerga eng yaqin yulduz. U Yer uchun asosiy yorug‘lik va issiqlik manbaidir."),
     (("yer sayyorasi", "yer haqida"), "Yer — Quyosh tizimidagi hayot mavjudligi ma’lum bo‘lgan sayyora. U Quyosh atrofida aylanadi."),
     (("o‘zbekiston", "uzbekiston"), "O‘zbekiston — Markaziy Osiyodagi davlat. Poytaxti — Toshkent."),
@@ -148,7 +148,7 @@ def answer(message, conversation_id="default"):
 
     if q.startswith("/forget") or q.startswith("/clear"):
         CONVERSATIONS.pop(cid, None)
-        return "Suhbat konteksti tozalandi."
+        return "🧹 Suhbat konteksti tozalandi. Yangi savoldan boshlashimiz mumkin!"
 
     # Commands are handled before FAQ matching, so short words like "ha"
     # can never accidentally match an unrelated knowledge-base entry.
@@ -156,21 +156,51 @@ def answer(message, conversation_id="default"):
         try:
             from api_keys import issue_api_key
             new_key = issue_api_key(owner="telegram:" + cid, label="Telegram foydalanuvchi kaliti", request_limit=1000)
-            return ("🔐 Sizning ITKODERS AI API kalitingiz (1000 so‘rov limiti):\\n\\n" + new_key +
-                    "\\n\\nUni xavfsiz saqlang. Bu kalit faqat bir marta ko‘rsatiladi. Uni hech kimga yubormang.")
+            return ("🔐 ITKODERS AI API kalitingiz (1 000 ta so‘rov limiti):\\n\\n" + new_key +
+                    "\\n\\n⚠️ Kalit faqat bir marta ko‘rsatiladi. Uni maxfiy joyda saqlang va hech kimga yubormang.")
         except Exception:
-            log.exception("API kalit yaratilmadi")
-            return "API kalit yaratilmadi. Serverda Neon DATABASE_URL sozlanganini tekshirish kerak."
+            log.exception("Render PostgreSQL orqali API kalit yaratishda xatolik")
+            return ("⚠️ API kalitni hozir yaratib bo‘lmadi. Render SQL bazasi bilan aloqa vaqtincha mavjud emas. "
+                    "Birozdan keyin qayta urinib ko‘ring. Muammo davom etsa, administrator Render → Logs bo‘limini tekshirishi kerak.")
+
+    if q.startswith("/status"):
+        try:
+            from api_keys import database_status
+            database_status()
+            reply = "🟢 ITKODERS AI ishlayapti.\\n🗄️ Render PostgreSQL: ulangan.\\n🔐 API kalitlar bazasi: tayyor."
+        except Exception:
+            log.exception("Render SQL holatini tekshirishda xatolik")
+            reply = "🟡 Bot ishlayapti, ammo Render PostgreSQL bilan aloqa yo‘q. API kalit yaratish vaqtincha ishlamasligi mumkin."
+        _remember(cid, raw, reply)
+        return reply
+
+    if q.startswith("/about"):
+        reply = ("🤖 ITKODERS AI — ITKODERS jamoasining yordamchi loyihasi.\\n\\n"
+                 "Hozirgi versiya mahalliy bilimlar bazasi, qoidalar va oddiy matematik hisoblash orqali javob beradi. "
+                 "Bu hali mustaqil katta til modeli emas. Bilmagan savolimga taxminiy javob bermaslikka harakat qilaman.\\n\\n"
+                 "🗄️ API kalitlari Render PostgreSQL bazasida xesh ko‘rinishida saqlanadi.")
+        _remember(cid, raw, reply)
+        return reply
 
     if q.startswith("/start") or q.startswith("/help"):
-        reply = ("Assalomu alaykum! 👋\\n\\nMen ITKODERS AI — ITKODERS jamoasi yaratgan yordamchi dasturman. "
-                 "Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar asosida ishlaydi; hali mustaqil katta til modeli emasman.\\n\\n"
-                 "📚 IT, dasturlash, matematika, tarix, geografiya va umumiy bilimlar bo‘yicha yordam beraman. "
-                 "Bilmagan narsamni taxmin qilib aytmayman.\\n"
-                 "💬 Biror javobdan keyin ‘Ha, tushuntir’ yoki ‘Misol keltir’ deb yozsangiz, aynan o‘sha mavzuni davom ettiraman.\\n"
+        reply = ("Assalomu alaykum! 👋\\n\\n"
+                 "Men **ITKODERS AI** — ITKODERS jamoasi yaratgan bilim va texnologiya yordamchisiman. 🤖\\n\\n"
+                 "✨ **Nimalarda yordam beraman?**\\n"
+                 "📚 Ta’lim: matematika, tarix, geografiya, fizika, kimyo va biologiya.\\n"
+                 "💻 IT: dasturlash, Python, HTML, CSS, JavaScript, GitHub va hosting.\\n"
+                 "🧮 Hisob-kitob: oddiy matematik amallar.\\n"
+                 "💡 Tushuntirish: mavzularni sodda izoh va misollar bilan yoritish.\\n\\n"
+                 "💬 **Suhbatni davom ettirish:**\\n"
+                 "• «Ha, tushuntir» — mavzuni kengroq izohlayman.\\n"
+                 "• «Misol keltir» — misol bilan tushuntiraman.\\n"
+                 "• «Boshqacha tushuntir» — soddaroq bayon qilaman.\\n\\n"
                  "🔑 /apikey — shaxsiy API kalit olish.\\n"
-                 "🧹 /forget — suhbat kontekstini tozalash.\\n\\n"
-                 "Boshqa bot, sayt va ilovalar ham maxsus API orqali ulanishi mumkin.")
+                 "📊 /status — bot va Render SQL holati.\\n"
+                 "ℹ️ /about — loyiha haqida.\\n"
+                 "🧹 /forget — suhbat kontekstini tozalash.\\n"
+                 "❔ /help — buyruqlar va foydalanish bo‘yicha yordam.\\n\\n"
+                 "🔗 Dasturchilar ITKODERS AI API xizmatini o‘z botlari, saytlari va ilovalariga ulashlari mumkin.\\n\\n"
+                 "Eslatma: hozirgi versiya mahalliy bilimlar bazasi va qoidalar asosida ishlaydi; mustaqil katta til modeli emas.")
         _remember(cid, raw, reply)
         return reply
 
@@ -247,7 +277,7 @@ def answer(message, conversation_id="default"):
 
     reply = ("Savolingizni tushundim, lekin hozirgi bilimlar bazamdan ishonchli javob topolmadim. "
              "Taxmin qilib noto‘g‘ri ma’lumot bermayman. Mavzuni biroz aniqroq yozing yoki kerakli kitob/hujjatni yuboring. "
-             "Bu versiyada qoidalar va bilimlar bazasi ishlaydi; chuqur, erkin tahlil uchun keyinchalik o‘z til modelimizni tayyorlashimiz kerak.")
+             "Bilimlar bazam yangi mavzular bilan muntazam kengaytirib boriladi.")
     _remember(cid, raw, reply)
     return reply
 
