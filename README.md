@@ -23,7 +23,8 @@ Bot Flask serveri ishga tushganda alohida daemon thread ichida Telegram long-pol
 
 ## Mavjud web imkoniyatlari
 - Telefon va kompyuterga mos chat interfeysi.
-- Matnli PDF fayldan matn ajratish: POST /api/pdf/extract.
+- PDF, DOCX va TXT fayllardan matn ajratish: POST /api/pdf/extract.
+- Matni ajralmaydigan skaner PDF fayllar uchun Gemini sozlanganida OCR fallback.
 - Brauzer ovozlari orqali PDF matnini o‘qish.
 - Rasm va video fayllarni 25 MB gacha qabul qilish (hozircha AI tahlili yo‘q).
 - Health endpoint: /health
