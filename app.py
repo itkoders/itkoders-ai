@@ -22,7 +22,7 @@ h1{font-size:24px;margin:0}.muted{color:#94a3b8}.panel{margin-top:20px;padding:1
 form{display:flex;gap:9px;margin-top:12px}input,button,select,textarea{font:inherit;border-radius:12px;border:1px solid #34445c;padding:12px;background:#0c1525;color:#fff}#prompt{flex:1;min-width:0}button{background:#176b89;border:0;font-weight:700;cursor:pointer;min-height:44px}.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.tools label,.filelabel{padding:10px 13px;border:1px solid #34445c;border-radius:12px;cursor:pointer;display:inline-block}.tools input{max-width:100%}#status{margin-top:12px;color:#8dd8e8;font-size:14px}
 .reader{margin-top:20px}.reader h2{font-size:19px;margin:0 0 8px}.reader p{color:#94a3b8;margin:0 0 14px}.reader textarea{width:100%;min-height:230px;resize:vertical;line-height:1.6}.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.controls button{flex:1}.controls select{min-width:150px}.tag{font-size:12px;color:#8dd8e8;margin-top:8px}
 </style></head><body><main><div class="brand"><div class="logo">AI</div><div><h1>ITKODERS AI</h1><div class="muted">O‘zbekcha sun’iy intellekt loyihasi</div></div></div>
-<section class="panel"><div id="chat"><div class="msg bot">Assalomu alaykum! PDF faylingizdagi matnni ajratib, shu sahifaning o‘zida ovoz chiqarib o‘qib berishim mumkin.</div></div>
+<section class="panel"><div id="chat"><div class="msg bot">Assalomu alaykum! 👋 Men ITKODERS AI yordamchisiman. Savolingizni yozing — mavjud bilimlar bazam asosida sodda va tushunarli javob beraman.</div></div>
 <form id="chatform"><input id="prompt" aria-label="Xabar" placeholder="Xabaringizni yozing..." autocomplete="off"><button>Yuborish</button></form>
 <div class="tools"><label>🖼️ Rasm tanlash <input id="image" type="file" accept="image/*" hidden></label><label>🎬 Video tanlash <input id="video" type="file" accept="video/*" hidden></label></div><div id="status" role="status"></div>
 </section>
@@ -85,7 +85,7 @@ def manage_api_keys():
         return jsonify(error=str(exc)), 400
     except Exception:
         app.logger.exception("API key boshqaruvi xatosi")
-        return jsonify(error="API key bazasi ishlamayapti. DATABASE_URL/Neon sozlamasini tekshiring."), 503
+        return jsonify(error="Render PostgreSQL bazasi bilan aloqa vaqtincha mavjud emas. Administrator Render → Logs va DATABASE_URL ulanishini tekshirishi kerak."), 503
 
 @app.delete("/api/keys/<int:key_id>")
 def revoke_api_key_route(key_id):
@@ -98,7 +98,7 @@ def revoke_api_key_route(key_id):
         return jsonify(status="revoked", id=key_id)
     except Exception:
         app.logger.exception("API key bekor qilish xatosi")
-        return jsonify(error="API key bazasiga ulanib bo‘lmadi."), 503
+        return jsonify(error="Render PostgreSQL bazasiga ulanib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring."), 503
 
 @app.post("/api/v1/chat")
 def public_api_chat():
