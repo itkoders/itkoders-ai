@@ -40,7 +40,24 @@ form{display:flex;gap:9px;margin-top:12px}input,button,select,textarea{font:inhe
 <div class="controls"><input id="docFile" type="file" accept=".pdf,.docx,.txt,application/pdf" style="flex:1"><button id="saveDoc" type="button">Bazaga saqlash</button></div>
 <div class="controls"><button id="refreshDocs" type="button">Hujjatlarni yangilash</button></div>
 <div id="knowledgeStatus" class="tag" role="status">Admin kalitini kiriting.</div><pre id="docList" class="tag" style="white-space:pre-wrap"></pre></section>
+<section class="panel reader" id="knowledge-admin">
+<h2>🧠 ITKODERS AI — bilimlar markazi</h2>
+<p>PDF, Word DOCX yoki TXT hujjatni yuklang. Matn PostgreSQL bazasida saqlanadi va bot undan javob qidiradi.</p>
+<label for="adminKey">Admin kaliti</label><input id="adminKey" type="password" autocomplete="off" placeholder="ITKODERS_ADMIN_KEY" style="width:100%;margin:8px 0">
+<div class="controls"><input id="docTitle" placeholder="Hujjat nomi" style="flex:1;min-width:180px"><input id="docSource" placeholder="Manba" style="flex:1;min-width:180px"></div>
+<div class="controls"><input id="docFile" type="file" accept=".pdf,.docx,.txt,application/pdf" style="flex:1"><button id="saveDoc" type="button">Bazaga saqlash</button></div>
+<div class="controls"><button id="refreshDocs" type="button">Hujjatlar ro‘yxati</button></div>
+<div id="knowledgeStatus" class="tag" role="status">Admin kalitini kiriting.</div><pre id="docList" class="tag" style="white-space:pre-wrap"></pre>
+</section>
 </main><script>
+
+const kStatus=document.querySelector('#knowledgeStatus'),kList=document.querySelector('#docList'),kKey=document.querySelector('#adminKey');
+kKey.value=sessionStorage.getItem('itk_admin_key')||'';
+kKey.addEventListener('change',()=>sessionStorage.setItem('itk_admin_key',kKey.value));
+function adminHeaders(){return {'X-ITKODERS-ADMIN-KEY':kKey.value}}
+async function refreshDocs(){if(!kKey.value){kStatus.textContent='Avval admin kalitini kiriting.';return}try{const r=await fetch('/api/knowledge/documents',{headers:adminHeaders()});const j=await r.json();if(!r.ok)throw new Error(j.error||'Ro‘yxatni olishda xatolik');kList.textContent=j.documents.length?j.documents.map(x=>'#'+x.id+' — '+x.title+' ('+x.chunks+' bo‘lak)').join('\\n'):'Hozircha hujjat yo‘q.';kStatus.textContent='Bazadagi hujjatlar: '+j.documents.length}catch(e){kStatus.textContent=e.message}}
+document.querySelector('#refreshDocs').onclick=refreshDocs;
+document.querySelector('#saveDoc').onclick=async()=>{const file=document.querySelector('#docFile').files[0],title=document.querySelector('#docTitle').value.trim()||(file?file.name:'');if(!kKey.value){kStatus.textContent='Admin kalitini kiriting.';return}if(!file){kStatus.textContent='PDF, DOCX yoki TXT fayl tanlang.';return}kStatus.textContent='Hujjat matni ajratilmoqda...';try{const fd=new FormData();fd.append('file',file);const er=await fetch('/api/pdf/extract',{method:'POST',body:fd});const extracted=await er.json();if(!er.ok)throw new Error(extracted.error||'Matn ajratilmadi');if(!extracted.text||extracted.text.trim().length<20)throw new Error('Hujjatdan yetarli matn topilmadi. Skaner PDF uchun OCR kerak.');kStatus.textContent='Matn ajratildi. Bazaga saqlanmoqda...';const sr=await fetch('/api/knowledge/documents',{method:'POST',headers:{...adminHeaders(),'Content-Type':'application/json'},body:JSON.stringify({title,source:document.querySelector('#docSource').value.trim()||file.name,content:extracted.text})});const saved=await sr.json();if(!sr.ok)throw new Error(saved.error||'Bazaga saqlanmadi');kStatus.textContent='Saqlandi: '+saved.document.title+' — '+saved.document.chunks+' bo‘lak.';await refreshDocs()}catch(e){kStatus.textContent=e.message}};
 
 const kStatus=document.querySelector('#knowledgeStatus'),kList=document.querySelector('#docList'),kKey=document.querySelector('#adminKey');
 kKey.value=sessionStorage.getItem('itk_admin_key')||'';
