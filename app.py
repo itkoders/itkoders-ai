@@ -1,8 +1,10 @@
+import base64
 import io
 import os
 from flask import Flask, request, jsonify, render_template_string
 from pypdf import PdfReader
 from docx import Document
+import requests
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
@@ -159,9 +161,32 @@ def extract_pdf():
             parts = [full_text]
             page_count = 1
         elif name.endswith(".pdf"):
-            reader = PdfReader(io.BytesIO(f.read()), strict=False)
+            pdf_bytes = f.read()
+            reader = PdfReader(io.BytesIO(pdf_bytes), strict=False)
             parts = [page.extract_text() or "" for page in reader.pages]
             page_count = len(reader.pages)
+            if sum(len(part.strip()) for part in parts) < 40:
+                api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+                if api_key and len(pdf_bytes) <= 20 * 1024 * 1024:
+                    model = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+                    prompt = ("Ushbu PDF hujjatdagi ko‘rinadigan matnni sahifalar tartibida aniq ko‘chir. "
+                              "Jadval va raqamlarni saqla. O‘qilmaydigan joyni [o‘qilmadi] deb belgila. "
+                              "Izoh yoki taxmin qo‘shma; faqat ajratilgan matnni qaytar.")
+                    response = requests.post(
+                        "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+                        params={"key": api_key},
+                        json={"contents":[{"parts":[
+                            {"text":prompt},
+                            {"inline_data":{"mime_type":"application/pdf","data":base64.b64encode(pdf_bytes).decode("ascii")}}
+                        ]}],"generationConfig":{"temperature":0,"maxOutputTokens":12000}},
+                        timeout=90,
+                    )
+                    response.raise_for_status()
+                    payload = response.json()
+                    ocr_parts = payload.get("candidates",[{}])[0].get("content",{}).get("parts",[])
+                    ocr_text = "\n".join(p.get("text","") for p in ocr_parts if p.get("text")).strip()
+                    if ocr_text:
+                        parts = [ocr_text]
         elif name.endswith(".docx"):
             doc = Document(io.BytesIO(f.read()))
             parts = [p.text for p in doc.paragraphs if p.text.strip()]
@@ -172,8 +197,9 @@ def extract_pdf():
         full_text = "\n\n".join(parts).strip()
         return jsonify(text=full_text, pages=page_count, characters=len(full_text),
                        format="PDF" if name.endswith(".pdf") else ("DOCX" if name.endswith(".docx") else "TXT"))
-    except Exception:
-        return jsonify(error="Hujjatni o‘qib bo‘lmadi. Fayl buzilgan, parol bilan himoyalangan yoki skaner bo‘lishi mumkin."), 422
+    except Exception as exc:
+        app.logger.warning("Hujjatni ajratish/OCR xatosi (%s)", type(exc).__name__)
+        return jsonify(error="Hujjatni o‘qib bo‘lmadi. Fayl buzilgan, parol bilan himoyalangan yoki OCR xizmati vaqtincha ishlamayotgan bo‘lishi mumkin."), 422
 
 @app.post("/api/upload")
 def upload():
