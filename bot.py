@@ -65,7 +65,7 @@ FAQ = [
     (("internet nima"), "Internet — dunyo bo‘ylab kompyuter tarmoqlarini bog‘lovchi global tarmoq."),
     (("http", "https"), "HTTP — vebda ma’lumot almashish protokoli. HTTPS esa TLS orqali aloqani shifrlaydi."),
     (("telegram bot"), "Telegram bot — Telegram Bot API orqali xabarlarni qabul qilib, avtomatik javob yoki xizmat ko‘rsatadigan dastur."),
-    (("neon database", "neon"), "Neon — PostgreSQL asosidagi serverless ma’lumotlar bazasi xizmati."),
+    (("render sql", "render postgres", "postgresql"), "Render PostgreSQL — ITKODERS AI loyihasining ma’lumotlar bazasi. API kalitlari shu bazada saqlanadi."),
     (("kasr"), "Kasr butunning teng qismlaridan birini yoki bir nechtasini bildiradi. Surat yuqorida, maxraj pastda yoziladi."),
     (("foiz"), "Foiz — yuzdan bir ulush. Masalan, 25% = 25/100 = 0,25."),
     (("perimetr"), "Perimetr — shakl chegarasining umumiy uzunligi. To‘g‘ri to‘rtburchak uchun P=2(a+b)."),
