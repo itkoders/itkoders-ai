@@ -263,6 +263,22 @@ def answer(message, conversation_id="default"):
         except Exception:
             pass
 
+    # Search the curated PostgreSQL knowledge library before static FAQ fallback.
+    try:
+        from knowledge import search_knowledge
+        references = search_knowledge(raw, limit=3)
+    except Exception as exc:
+        log.error("Knowledge lookup failed (%s)", type(exc).__name__)
+        references = []
+    if references:
+        excerpts = []
+        for item in references:
+            source = item["source"] or item["title"]
+            excerpts.append("📚 " + item["title"] + " (" + source + ")\\n" + item["content"])
+        reply = "Bilimlar bazasidagi manbalar:\\n\\n" + "\\n\\n".join(excerpts)
+        _remember(cid, raw, reply)
+        return reply
+
     match = _topic_for(q)
     if match:
         topic, fact = match
@@ -273,22 +289,6 @@ def answer(message, conversation_id="default"):
         else:
             reply = fact + "\n\nXohlasangiz, shu mavzuni sabab-oqibat, misol yoki qisqa reja bilan ham tushuntiraman."
         _remember(cid, raw, reply, fact)
-        return reply
-
-    # Search administrator-approved reference documents before saying the answer is unknown.
-    try:
-        from knowledge import search_knowledge
-        references = search_knowledge(raw, limit=3)
-    except Exception:
-        log.exception("Doimiy bilimlar bazasidan qidirishda xatolik")
-        references = []
-    if references:
-        excerpts = []
-        for item in references:
-            source = item["source"] or item["title"]
-            excerpts.append("📚 " + item["title"] + " (" + source + ")\n" + item["content"])
-        reply = "Bilimlar bazamdan mavzuga yaqin manbalarni topdim. Quyidagi parchalar hujjatlarga asoslangan; kerak bo‘lsa, savolingizni aniqlashtiring:\n\n" + "\n\n".join(excerpts)
-        _remember(cid, raw, reply)
         return reply
 
     reply = ("Savolingizni tushundim, lekin hozirgi bilimlar bazamdan ishonchli javob topolmadim. "
