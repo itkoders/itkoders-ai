@@ -286,8 +286,8 @@ def answer(message, conversation_id="default"):
         excerpts = []
         for item in references:
             source = item["source"] or item["title"]
-            excerpts.append("📚 " + item["title"] + " (" + source + ")\\n" + item["content"])
-        reply = "Bilimlar bazamdan mavzuga yaqin manbalarni topdim. Quyidagi parchalar hujjatlarga asoslangan; kerak bo‘lsa, savolingizni aniqlashtiring:\\n\\n" + "\\n\\n".join(excerpts)
+            excerpts.append("📚 " + item["title"] + " (" + source + ")\n" + item["content"])
+        reply = "Bilimlar bazamdan mavzuga yaqin manbalarni topdim. Quyidagi parchalar hujjatlarga asoslangan; kerak bo‘lsa, savolingizni aniqlashtiring:\n\n" + "\n\n".join(excerpts)
         _remember(cid, raw, reply)
         return reply
 
