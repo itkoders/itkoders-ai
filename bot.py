@@ -1,7 +1,7 @@
-"""ITKODERS AI — Telegram bot with a local, API-free rule engine.
+"""ITKODERS AI — Telegram bot with curated knowledge retrieval and optional Gemini generation.
 
-This is deliberately transparent: it is a small rule/knowledge engine, not a trained
-large language model. It never calls third-party AI APIs.
+Knowledge documents are retrieved from PostgreSQL. Gemini is optional and requires GEMINI_API_KEY.
+This is retrieval-augmented answering, not automatic training of the base model.
 """
 import ast
 import logging
@@ -13,6 +13,8 @@ from datetime import datetime
 import requests
 
 log = logging.getLogger("itkoders_ai_bot")
+GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 API = f"https://api.telegram.org/bot{TOKEN}" if TOKEN else ""
 _started = False
