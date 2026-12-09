@@ -275,9 +275,25 @@ def answer(message, conversation_id="default"):
         _remember(cid, raw, reply, fact)
         return reply
 
+    # Search administrator-approved reference documents before saying the answer is unknown.
+    try:
+        from knowledge import search_knowledge
+        references = search_knowledge(raw, limit=3)
+    except Exception:
+        log.exception("Doimiy bilimlar bazasidan qidirishda xatolik")
+        references = []
+    if references:
+        excerpts = []
+        for item in references:
+            source = item["source"] or item["title"]
+            excerpts.append("📚 " + item["title"] + " (" + source + ")\\n" + item["content"])
+        reply = "Bilimlar bazamdan mavzuga yaqin manbalarni topdim. Quyidagi parchalar hujjatlarga asoslangan; kerak bo‘lsa, savolingizni aniqlashtiring:\\n\\n" + "\\n\\n".join(excerpts)
+        _remember(cid, raw, reply)
+        return reply
+
     reply = ("Savolingizni tushundim, lekin hozirgi bilimlar bazamdan ishonchli javob topolmadim. "
-             "Taxmin qilib noto‘g‘ri ma’lumot bermayman. Mavzuni biroz aniqroq yozing yoki kerakli kitob/hujjatni yuboring. "
-             "Bilimlar bazam yangi mavzular bilan muntazam kengaytirib boriladi.")
+             "Taxmin qilib noto‘g‘ri ma’lumot bermayman. Mavzuni biroz aniqroq yozing yoki administrator tasdiqlagan hujjatni bilimlar bazasiga qo‘shing. "
+             "Yangi manbalar hujjatlardan qidirish orqali javoblarimni kengaytiradi.")
     _remember(cid, raw, reply)
     return reply
 
