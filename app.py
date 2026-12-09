@@ -150,10 +150,14 @@ def public_api_chat():
 def extract_pdf():
     f = request.files.get("file")
     if not f or not f.filename:
-        return jsonify(error="PDF yoki Word DOCX fayl tanlanmagan."), 400
+        return jsonify(error="PDF, Word DOCX yoki TXT fayl tanlanmagan."), 400
     name = f.filename.lower()
     try:
-        if name.endswith(".pdf"):
+        if name.endswith(".txt"):
+            full_text = f.read().decode("utf-8-sig", errors="replace")
+            parts = [full_text]
+            page_count = 1
+        elif name.endswith(".pdf"):
             reader = PdfReader(io.BytesIO(f.read()), strict=False)
             parts = [page.extract_text() or "" for page in reader.pages]
             page_count = len(reader.pages)
