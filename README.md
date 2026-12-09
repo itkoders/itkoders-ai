@@ -61,4 +61,4 @@ API kalitni hech qachon brauzer frontend kodi yoki ochiq GitHub repozitoriyga jo
 4. Servisni qayta deploy qiling.
 5. Telegram botda `/status` yuborib SQL ulanishini tekshiring.
 
-**Muhim:** API kalitlari faqat Render PostgreSQL bazasida saqlanadi. Neon yoki boshqa tashqi baza talab qilinmaydi.
+**Muhim:** API kalitlari faqat Render PostgreSQL bazasida saqlanadi. Faqat Render PostgreSQL ishlatiladi; boshqa ma’lumotlar bazasi ulanmaydi.
