@@ -140,6 +140,12 @@ def _generate_ai(message, context=""):
         parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         answer_text = "\n".join(p.get("text", "") for p in parts if p.get("text"))
         return answer_text.strip() or None
+    except requests.HTTPError as exc:
+        response = getattr(exc, "response", None)
+        status = getattr(response, "status_code", "unknown")
+        detail = (getattr(response, "text", "") or "")[:400]
+        log.warning("Gemini HTTP xatosi: status=%s detail=%s", status, detail)
+        return None
     except Exception as exc:
         log.warning("Generativ model javob bermadi (%s)", type(exc).__name__)
         return None
