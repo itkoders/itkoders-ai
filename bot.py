@@ -30,7 +30,7 @@ FAQ = [
     (("javascript", " js "), "JavaScript veb-sahifaga interaktivlik qo‘shadi va server tomonida ham ishlashi mumkin."),
     (("render",), "Render — ilova va serverlarni internetda joylashtirish uchun bulutli hosting platformasi."),
     (("github",), "GitHub — kodni saqlash, versiyalarni boshqarish va jamoa bilan ishlash platformasi."),
-    (("itkoders ai", "itkodersai", "uzum ai", "uzumai"), "Men ITKODERS AI — ITKODERS jamoasi yaratgan yordamchiman. Hozirgi versiyam mahalliy bilimlar bazasi va qoidalar asosida ishlaydi."),
+    (("itkoders ai", "itkodersai", "uzum ai", "uzumai"), "Men ITKODERS AI — ITKODERS jamoasi yaratgan dasturiy yordamchiman. OpenAI mahsuloti emasman. Javoblarim Gemini (sozlangan bo‘lsa), tasdiqlangan bilimlar bazasi va qoidalarga tayanadi. Men mustaqil, noldan yaratilgan katta til modeli emasman."),
     (("quyosh",), "Quyosh — Yerga eng yaqin yulduz. U Yer uchun asosiy yorug‘lik va issiqlik manbaidir."),
     (("yer sayyorasi", "yer haqida"), "Yer — Quyosh tizimidagi hayot mavjudligi ma’lum bo‘lgan sayyora. U Quyosh atrofida aylanadi."),
     (("o‘zbekiston", "uzbekiston"), "O‘zbekiston — Markaziy Osiyodagi davlat. Poytaxti — Toshkent."),
@@ -218,16 +218,14 @@ def answer(message, conversation_id="default"):
         return reply
 
     if q.startswith("/about"):
-        reply = ("🤖 ITKODERS AI — ITKODERS jamoasining yordamchi loyihasi.\n\n"
-                 "Hozirgi versiya mahalliy bilimlar bazasi, qoidalar va oddiy matematik hisoblash orqali javob beradi. "
-                 "Bu hali mustaqil katta til modeli emas. Bilmagan savolimga taxminiy javob bermaslikka harakat qilaman.\n\n"
-                 "🗄️ API kalitlari Render PostgreSQL bazasida xesh ko‘rinishida saqlanadi.")
+        reply = ("🤖 ITKODERS AI — ITKODERS jamoasi yaratgan dasturiy yordamchi.\n\nMen OpenAI mahsuloti emasman. ITKODERS jamoasi meni foydalanuvchilarga yordam berish uchun ishlab chiqqan. Javoblarim Gemini generativ modeli (sozlangan va mavjud bo‘lsa), tasdiqlangan mahalliy bilimlar bazasi hamda dasturiy qoidalarga tayanadi.\n\nMen mustaqil, noldan yaratilgan katta til modeli emasman. IT, dasturlash, matematika, tarix, geografiya va boshqa umumiy mavzularda yordam beraman. Inson emasman va his-tuyg‘ularim yo‘q, ammo muloyim, hurmatli va tushunarli muloqot qilishga mo‘ljallanganman.\n\n📚 Bilimlar bazasiga qo‘shilgan hujjatlar javoblarimni kengaytiradi. Foydalanuvchi takliflari administrator tekshiruvidan keyingina tasdiqlangan bilimlarga qo‘shiladi.")
         _remember(cid, raw, reply)
         return reply
 
     if q.startswith("/start") or q.startswith("/help"):
         reply = ("Assalomu alaykum! 👋\n\n"
-                 "Men ITKODERS AI — ITKODERS jamoasi yaratgan bilim va texnologiya yordamchisiman. 🤖\n\n"
+                 "Men ITKODERS AI — ITKODERS jamoasi yaratgan dasturiy yordamchiman. OpenAI mahsuloti emasman. 🤖\n"
+                 "Javoblarim Gemini (sozlangan bo‘lsa), tasdiqlangan bilimlar bazasi va qoidalarga tayanadi. Men mustaqil, noldan yaratilgan katta til modeli emasman.\n\n"
                  "✨ Nimalarda yordam beraman?\n"
                  "📚 Ta’lim: matematika, tarix, geografiya, fizika, kimyo va biologiya.\n"
                  "💻 IT: dasturlash, Python, HTML, CSS, JavaScript, GitHub va hosting.\n"
@@ -243,7 +241,7 @@ def answer(message, conversation_id="default"):
                  "🧹 /forget — suhbat kontekstini tozalash.\n"
                  "❔ /help — buyruqlar va foydalanish bo‘yicha yordam.\n\n"
                  "🔗 Dasturchilar ITKODERS AI API xizmatini o‘z botlari, saytlari va ilovalariga ulashlari mumkin.\n\n"
-                 "Eslatma: hozirgi versiya mahalliy bilimlar bazasi va qoidalar asosida ishlaydi; mustaqil katta til modeli emas.")
+                 "Eslatma: javoblarim Gemini sozlamasi, mahalliy bilimlar bazasi va dasturiy qoidalarga tayanadi; men mustaqil, noldan yaratilgan katta til modeli emasman.")
         _remember(cid, raw, reply)
         return reply
 
