@@ -136,7 +136,7 @@ def _generate_ai(message, context=""):
         response.raise_for_status()
         data = response.json()
         parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-        answer_text = "\\n".join(p.get("text", "") for p in parts if p.get("text"))
+        answer_text = "\n".join(p.get("text", "") for p in parts if p.get("text"))
         return answer_text.strip() or None
     except Exception as exc:
         log.warning("Generativ model javob bermadi (%s)", type(exc).__name__)
@@ -316,14 +316,14 @@ def answer(message, conversation_id="default"):
         source_labels = []
         for item in references:
             source = item["source"] or item["title"]
-            context_parts.append("Hujjat: " + item["title"] + "\\nManba: " + source + "\\nMatn: " + item["content"])
+            context_parts.append("Hujjat: " + item["title"] + "\nManba: " + source + "\nMatn: " + item["content"])
             source_labels.append("• " + item["title"] + " — " + source)
-        generated = _generate_ai(raw, "\\n\\n".join(context_parts))
+        generated = _generate_ai(raw, "\n\n".join(context_parts))
         if generated:
-            reply = generated + "\\n\\n📚 Manbalar:\\n" + "\\n".join(source_labels)
+            reply = generated + "\n\n📚 Manbalar:\n" + "\n".join(source_labels)
         else:
-            excerpts = ["📚 " + item["title"] + " (" + (item["source"] or item["title"]) + ")\\n" + item["content"] for item in references]
-            reply = "Bilimlar bazasidagi manbalar:\\n\\n" + "\\n\\n".join(excerpts)
+            excerpts = ["📚 " + item["title"] + " (" + (item["source"] or item["title"]) + ")\n" + item["content"] for item in references]
+            reply = "Bilimlar bazasidagi manbalar:\n\n" + "\n\n".join(excerpts)
         _remember(cid, raw, reply)
         return reply
 
