@@ -156,8 +156,8 @@ def answer(message, conversation_id="default"):
         try:
             from api_keys import issue_api_key
             new_key = issue_api_key(owner="telegram:" + cid, label="Telegram foydalanuvchi kaliti", request_limit=1000)
-            return ("🔐 ITKODERS AI API kalitingiz (1 000 ta so‘rov limiti):\\n\\n" + new_key +
-                    "\\n\\n⚠️ Kalit faqat bir marta ko‘rsatiladi. Uni maxfiy joyda saqlang va hech kimga yubormang.")
+            return ("🔐 ITKODERS AI API kalitingiz (1 000 ta so‘rov limiti):\n\n" + new_key +
+                    "\n\n⚠️ Kalit faqat bir marta ko‘rsatiladi. Uni maxfiy joyda saqlang va hech kimga yubormang.")
         except Exception:
             log.exception("Render PostgreSQL orqali API kalit yaratishda xatolik")
             return ("⚠️ API kalitni hozir yaratib bo‘lmadi. Render SQL bazasi bilan aloqa vaqtincha mavjud emas. "
@@ -167,7 +167,7 @@ def answer(message, conversation_id="default"):
         try:
             from api_keys import database_status
             database_status()
-            reply = "🟢 ITKODERS AI ishlayapti.\\n🗄️ Render PostgreSQL: ulangan.\\n🔐 API kalitlar bazasi: tayyor."
+            reply = "🟢 ITKODERS AI ishlayapti.\n🗄️ Render PostgreSQL: ulangan.\n🔐 API kalitlar bazasi: tayyor."
         except Exception:
             log.exception("Render SQL holatini tekshirishda xatolik")
             reply = "🟡 Bot ishlayapti, ammo Render PostgreSQL bilan aloqa yo‘q. API kalit yaratish vaqtincha ishlamasligi mumkin."
@@ -175,31 +175,31 @@ def answer(message, conversation_id="default"):
         return reply
 
     if q.startswith("/about"):
-        reply = ("🤖 ITKODERS AI — ITKODERS jamoasining yordamchi loyihasi.\\n\\n"
+        reply = ("🤖 ITKODERS AI — ITKODERS jamoasining yordamchi loyihasi.\n\n"
                  "Hozirgi versiya mahalliy bilimlar bazasi, qoidalar va oddiy matematik hisoblash orqali javob beradi. "
-                 "Bu hali mustaqil katta til modeli emas. Bilmagan savolimga taxminiy javob bermaslikka harakat qilaman.\\n\\n"
+                 "Bu hali mustaqil katta til modeli emas. Bilmagan savolimga taxminiy javob bermaslikka harakat qilaman.\n\n"
                  "🗄️ API kalitlari Render PostgreSQL bazasida xesh ko‘rinishida saqlanadi.")
         _remember(cid, raw, reply)
         return reply
 
     if q.startswith("/start") or q.startswith("/help"):
-        reply = ("Assalomu alaykum! 👋\\n\\n"
-                 "Men **ITKODERS AI** — ITKODERS jamoasi yaratgan bilim va texnologiya yordamchisiman. 🤖\\n\\n"
-                 "✨ **Nimalarda yordam beraman?**\\n"
-                 "📚 Ta’lim: matematika, tarix, geografiya, fizika, kimyo va biologiya.\\n"
-                 "💻 IT: dasturlash, Python, HTML, CSS, JavaScript, GitHub va hosting.\\n"
-                 "🧮 Hisob-kitob: oddiy matematik amallar.\\n"
-                 "💡 Tushuntirish: mavzularni sodda izoh va misollar bilan yoritish.\\n\\n"
-                 "💬 **Suhbatni davom ettirish:**\\n"
-                 "• «Ha, tushuntir» — mavzuni kengroq izohlayman.\\n"
-                 "• «Misol keltir» — misol bilan tushuntiraman.\\n"
-                 "• «Boshqacha tushuntir» — soddaroq bayon qilaman.\\n\\n"
-                 "🔑 /apikey — shaxsiy API kalit olish.\\n"
-                 "📊 /status — bot va Render SQL holati.\\n"
-                 "ℹ️ /about — loyiha haqida.\\n"
-                 "🧹 /forget — suhbat kontekstini tozalash.\\n"
-                 "❔ /help — buyruqlar va foydalanish bo‘yicha yordam.\\n\\n"
-                 "🔗 Dasturchilar ITKODERS AI API xizmatini o‘z botlari, saytlari va ilovalariga ulashlari mumkin.\\n\\n"
+        reply = ("Assalomu alaykum! 👋\n\n"
+                 "Men ITKODERS AI — ITKODERS jamoasi yaratgan bilim va texnologiya yordamchisiman. 🤖\n\n"
+                 "✨ Nimalarda yordam beraman?\n"
+                 "📚 Ta’lim: matematika, tarix, geografiya, fizika, kimyo va biologiya.\n"
+                 "💻 IT: dasturlash, Python, HTML, CSS, JavaScript, GitHub va hosting.\n"
+                 "🧮 Hisob-kitob: oddiy matematik amallar.\n"
+                 "💡 Tushuntirish: mavzularni sodda izoh va misollar bilan yoritish.\n\n"
+                 "💬 Suhbatni davom ettirish:\n"
+                 "• «Ha, tushuntir» — mavzuni kengroq izohlayman.\n"
+                 "• «Misol keltir» — misol bilan tushuntiraman.\n"
+                 "• «Boshqacha tushuntir» — soddaroq bayon qilaman.\n\n"
+                 "🔑 /apikey — shaxsiy API kalit olish.\n"
+                 "📊 /status — bot va Render SQL holati.\n"
+                 "ℹ️ /about — loyiha haqida.\n"
+                 "🧹 /forget — suhbat kontekstini tozalash.\n"
+                 "❔ /help — buyruqlar va foydalanish bo‘yicha yordam.\n\n"
+                 "🔗 Dasturchilar ITKODERS AI API xizmatini o‘z botlari, saytlari va ilovalariga ulashlari mumkin.\n\n"
                  "Eslatma: hozirgi versiya mahalliy bilimlar bazasi va qoidalar asosida ishlaydi; mustaqil katta til modeli emas.")
         _remember(cid, raw, reply)
         return reply
@@ -225,9 +225,9 @@ def answer(message, conversation_id="default"):
             subject = previous.get("topic") or previous["assistant"]
             # The topic is saved as the actual fact, not a keyword. This avoids
             # looking up the wrong FAQ when aliases or string keys are used.
-            subject = subject.split("\\n\\nXohlasangiz", 1)[0]
-            subject = subject.split("\\n\\nKeling, chuqurroq", 1)[0]
-            reply = (subject + "\\n\\nAlbatta, tushuntiraman. Avval asosiy mazmunini ko‘rib chiqamiz, keyin sababini va oddiy misolini aytaman. "
+            subject = subject.split("\n\nXohlasangiz", 1)[0]
+            subject = subject.split("\n\nKeling, chuqurroq", 1)[0]
+            reply = (subject + "\n\nAlbatta, tushuntiraman. Avval asosiy mazmunini ko‘rib chiqamiz, keyin sababini va oddiy misolini aytaman. "
                      "Qaysi qismi qiziqtirsa, o‘sha joyini alohida so‘rashingiz mumkin.")
             _remember(cid, raw, reply, subject)
             return reply
@@ -267,11 +267,11 @@ def answer(message, conversation_id="default"):
     if match:
         topic, fact = match
         if any(x in q for x in ("taqqosla", "farqi", "solishtir")):
-            reply = fact + "\\n\\nTaqqoslash uchun ikkinchi tushuncha nomini ham yozing — o‘xshash va farqli tomonlarini ajratib beraman."
+            reply = fact + "\n\nTaqqoslash uchun ikkinchi tushuncha nomini ham yozing — o‘xshash va farqli tomonlarini ajratib beraman."
         elif any(x in q for x in ("qanday", "qanaqa", "jarayon")):
-            reply = fact + "\\n\\nBuni jarayon sifatida tushunish uchun shartlar, kechish tartibi va natijani alohida ko‘rib chiqamiz."
+            reply = fact + "\n\nBuni jarayon sifatida tushunish uchun shartlar, kechish tartibi va natijani alohida ko‘rib chiqamiz."
         else:
-            reply = fact + "\\n\\nXohlasangiz, shu mavzuni sabab-oqibat, misol yoki qisqa reja bilan ham tushuntiraman."
+            reply = fact + "\n\nXohlasangiz, shu mavzuni sabab-oqibat, misol yoki qisqa reja bilan ham tushuntiraman."
         _remember(cid, raw, reply, fact)
         return reply
 
