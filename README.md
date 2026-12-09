@@ -1,8 +1,8 @@
-# ITKODERS AI — UZUM AI V1
+# ITKODERS AI — ITKODERS AI
 
 O‘zbek tilidagi AI loyihasi va Telegram botining birinchi sinov versiyasi.
 
-## UZUM AI V1 imkoniyatlari
+## ITKODERS AI imkoniyatlari
 - Telegram bot: /start, suhbat va mahalliy bilimlar bazasi.
 - O‘zbek tilida salomlashish va loyiha haqida ma’lumot.
 - Python, HTML, CSS, JavaScript, GitHub, Render kabi mavzularga tayyor javoblar.
@@ -37,10 +37,10 @@ Telegram tokenini faqat Render → Environment bo‘limiga kiriting. Uni chatga,
 - `POST /api/keys` — admin yangi kalit yaratadi (X-ITKODERS-ADMIN-KEY).
 - `GET /api/keys` — kalitlar ro'yxati; `DELETE /api/keys/<id>` — kalitni bekor qilish.
 - Telegram foydalanuvchisi `/apikey` yuborib 1000 so'rovli shaxsiy kalit olishi mumkin.
-- Kalitlar PostgreSQL/Neon bazasida faqat SHA-256 xesh ko'rinishida saqlanadi; to'liq kalit faqat yaratilganda ko'rsatiladi.
+- Kalitlar PostgreSQL/Render SQL bazasida faqat SHA-256 xesh ko'rinishida saqlanadi; to'liq kalit faqat yaratilganda ko'rsatiladi.
 
 ### Kerakli Render Environment
-- `DATABASE_URL`: Neon PostgreSQL ulanish satri.
+- `DATABASE_URL`: Render PostgreSQL ulanish satri.
 - `ITKODERS_ADMIN_KEY`: uzun, tasodifiy admin maxfiy kaliti.
 - `TELEGRAM_BOT_TOKEN`: Telegram bot tokeni.
 
@@ -52,3 +52,13 @@ curl -X POST https://itkoders-ai.onrender.com/api/v1/chat \
   -d '{"message":"Python nima?"}'
 ```
 API kalitni hech qachon brauzer frontend kodi yoki ochiq GitHub repozitoriyga joylamang. Serverdan-serverga so'rov yuboring.
+
+
+## Render PostgreSQL ulanishi
+1. Render Dashboard'da PostgreSQL bazasini oching.
+2. Internal Database URL qiymatini oling.
+3. Web Service → Environment bo‘limida `DATABASE_URL` nomli o‘zgaruvchiga shu qiymatni ulang.
+4. Servisni qayta deploy qiling.
+5. Telegram botda `/status` yuborib SQL ulanishini tekshiring.
+
+**Muhim:** API kalitlari faqat Render PostgreSQL bazasida saqlanadi. Neon yoki boshqa tashqi baza talab qilinmaydi.
