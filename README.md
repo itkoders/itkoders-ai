@@ -62,3 +62,26 @@ API kalitni hech qachon brauzer frontend kodi yoki ochiq GitHub repozitoriyga jo
 5. Telegram botda `/status` yuborib SQL ulanishini tekshiring.
 
 **Muhim:** API kalitlari faqat Render PostgreSQL bazasida saqlanadi. Faqat Render PostgreSQL ishlatiladi; boshqa ma’lumotlar bazasi ulanmaydi.
+
+
+## Doimiy bilimlar bazasi (RAG — hujjatdan qidirish)
+
+ITKODERS AI hujjatlarni PostgreSQL'da saqlab, savolga mos bo‘laklarni qidirishi mumkin. Bu asosiy AI modelini avtomatik qayta o‘qitmaydi; tasdiqlangan manbalardan kerakli parchalarni topib javobga qo‘shadi.
+
+### Admin kalitini sozlash
+Render → itkoders-ai → Environment bo‘limida `ITKODERS_ADMIN_KEY` nomli maxfiy o‘zgaruvchi yarating. Uzun, tasodifiy qiymat tanlang va uni hech kimga yubormang.
+
+### Hujjat qo‘shish
+```bash
+curl -X POST https://itkoders-ai-paaq.onrender.com/api/knowledge/documents \\
+  -H "X-ITKODERS-ADMIN-KEY: $ITKODERS_ADMIN_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"title":"Fizika darsligi","source":"Fizika, 8-sinf, 2026","content":"Bu yerga hujjatdan ajratilgan matnni joylang..."}'
+```
+
+### Boshqarish
+- `GET /api/knowledge/documents` — hujjatlar ro‘yxati.
+- `GET /api/knowledge/search?q=elektr+toki` — bilimlar ichidan qidirish.
+- `DELETE /api/knowledge/documents/ID` — hujjatni va uning bo‘laklarini o‘chirish.
+
+Barcha endpointlar `X-ITKODERS-ADMIN-KEY` sarlavhasini talab qiladi. Hujjat matni 500 000 belgigacha qabul qilinadi; bir xil matn takror yuklansa, nusxa ko‘paytirilmaydi.
