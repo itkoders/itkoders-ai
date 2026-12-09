@@ -27,12 +27,28 @@ form{display:flex;gap:9px;margin-top:12px}input,button,select,textarea{font:inhe
 <div class="tools"><label>🖼️ Rasm tanlash <input id="image" type="file" accept="image/*" hidden></label><label>🎬 Video tanlash <input id="video" type="file" accept="video/*" hidden></label></div><div id="status" role="status"></div>
 </section>
 <section class="panel reader"><h2>📖 PDF va Word Reader — ovozli o‘qish</h2><p>PDF yoki Word DOCX yuklang, matnini ajrating va ilovaning o‘zida tinglang.</p>
-<label class="filelabel" for="pdf">📄 PDF / Word DOCX tanlash</label><input id="pdf" type="file" accept="application/pdf,.pdf,.docx" hidden>
+<label class="filelabel" for="pdf">📄 PDF / Word DOCX tanlash</label><input id="pdf" type="file" accept="application/pdf,.pdf,.docx,.txt" hidden>
 <div id="pdfname" class="tag">PDF tanlanmagan</div><div class="controls"><button id="extract">Matnni ajratish</button><button id="speak">▶ O‘qish</button><button id="pause">⏸ Pauza</button><button id="resume">Davom etish</button><button id="stop">⏹ To‘xtatish</button></div>
 <div class="controls"><label for="rate">O‘qish tezligi</label><select id="rate"><option value="0.8">Sekin</option><option value="1" selected>Oddiy</option><option value="1.2">Tezroq</option><option value="1.5">Tez</option></select><label for="voice">Ovoz</label><select id="voice"><option value="">Avtomatik (o‘zbekcha)</option></select></div>
 <textarea id="pdftext" aria-label="PDF matni" placeholder="Ajratilgan PDF matni shu yerda ko‘rinadi..."></textarea><div id="pdfstatus" class="tag" role="status"></div>
 </section><p class="muted">Eslatma: matnli PDF fayllar qo‘llab-quvvatlanadi. Skaner qilingan PDF rasmlaridan matn olish uchun OCR keyingi bosqichda qo‘shiladi. Ovoz qurilmangiz va brauzeringizdagi mavjud nutq ovozlariga bog‘liq.</p>
+<section class="panel reader" id="knowledge-admin">
+<h2>🧠 ITKODERS AI — bilimlar markazi</h2>
+<p>PDF, Word DOCX yoki TXT hujjatni yuklang. Matn PostgreSQL bazasida saqlanadi va bot javob berishda undan qidiradi.</p>
+<label for="adminKey">Admin kaliti</label><input id="adminKey" type="password" autocomplete="off" placeholder="ITKODERS_ADMIN_KEY" style="width:100%;margin:8px 0">
+<div class="controls"><input id="docTitle" placeholder="Hujjat nomi" style="flex:1;min-width:180px"><input id="docSource" placeholder="Manba" style="flex:1;min-width:180px"></div>
+<div class="controls"><input id="docFile" type="file" accept=".pdf,.docx,.txt,application/pdf" style="flex:1"><button id="saveDoc" type="button">Bazaga saqlash</button></div>
+<div class="controls"><button id="refreshDocs" type="button">Hujjatlarni yangilash</button></div>
+<div id="knowledgeStatus" class="tag" role="status">Admin kalitini kiriting.</div><pre id="docList" class="tag" style="white-space:pre-wrap"></pre></section>
 </main><script>
+
+const kStatus=document.querySelector('#knowledgeStatus'),kList=document.querySelector('#docList'),kKey=document.querySelector('#adminKey');
+kKey.value=sessionStorage.getItem('itk_admin_key')||'';
+kKey.addEventListener('change',()=>sessionStorage.setItem('itk_admin_key',kKey.value));
+function adminHeaders(){return {'X-ITKODERS-ADMIN-KEY':kKey.value}}
+async function refreshDocs(){if(!kKey.value){kStatus.textContent='Avval admin kalitini kiriting.';return}try{const r=await fetch('/api/knowledge/documents',{headers:adminHeaders()});const j=await r.json();if(!r.ok)throw new Error(j.error||'Ro‘yxatni olishda xatolik');kList.textContent=j.documents.length?j.documents.map(x=>'#'+x.id+' — '+x.title+' ('+x.chunks+' bo‘lak)').join('\\n'):'Hozircha hujjat yo‘q.';kStatus.textContent='Bazadagi hujjatlar: '+j.documents.length}catch(e){kStatus.textContent=e.message}}
+document.querySelector('#refreshDocs').onclick=refreshDocs;
+document.querySelector('#saveDoc').onclick=async()=>{const file=document.querySelector('#docFile').files[0],title=document.querySelector('#docTitle').value.trim()||(file?file.name:'');if(!kKey.value){kStatus.textContent='Admin kalitini kiriting.';return}if(!file){kStatus.textContent='PDF, DOCX yoki TXT fayl tanlang.';return}kStatus.textContent='Hujjat matni ajratilmoqda...';try{const fd=new FormData();fd.append('file',file);const er=await fetch('/api/pdf/extract',{method:'POST',body:fd});const extracted=await er.json();if(!er.ok)throw new Error(extracted.error||'Matn ajratilmadi');if(!extracted.text||extracted.text.trim().length<20)throw new Error('Hujjatdan yetarli matn topilmadi. Skaner PDF uchun OCR kerak.');kStatus.textContent='Matn ajratildi. Bazaga saqlanmoqda...';const sr=await fetch('/api/knowledge/documents',{method:'POST',headers:{...adminHeaders(),'Content-Type':'application/json'},body:JSON.stringify({title,source:document.querySelector('#docSource').value.trim()||file.name,content:extracted.text})});const saved=await sr.json();if(!sr.ok)throw new Error(saved.error||'Bazaga saqlanmadi');kStatus.textContent='Saqlandi: '+saved.document.title+' — '+saved.document.chunks+' bo‘lak.';await refreshDocs()}catch(e){kStatus.textContent=e.message}};
 const chat=document.querySelector('#chat'),status=document.querySelector('#status');
 function add(text,who){let d=document.createElement('div');d.className='msg '+who;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
 document.querySelector('#chatform').addEventListener('submit',async e=>{e.preventDefault();let v=document.querySelector('#prompt').value.trim();if(!v)return;add(v,'user');document.querySelector('#prompt').value='';try{let r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:v,conversation_id:(localStorage.getItem('uzum_chat_id')||(localStorage.setItem('uzum_chat_id',((window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random())),localStorage.getItem('uzum_chat_id')))})});let j=await r.json();add(j.reply||j.error,'bot')}catch(_){add('Server bilan aloqa uzildi.','bot')}});
@@ -130,10 +146,10 @@ def extract_pdf():
             parts.extend(" | ".join(cell.text for cell in row.cells) for table in doc.tables for row in table.rows)
             page_count = len(parts)
         else:
-            return jsonify(error="PDF va Word DOCX formatlari qo‘llanadi. Eski .doc formati qo‘llanmaydi."), 415
+            return jsonify(error="PDF, Word DOCX va TXT formatlari qo‘llanadi. Eski .doc formati qo‘llanmaydi."), 415
         full_text = "\n\n".join(parts).strip()
         return jsonify(text=full_text, pages=page_count, characters=len(full_text),
-                       format="PDF" if name.endswith(".pdf") else "DOCX")
+                       format="PDF" if name.endswith(".pdf") else ("DOCX" if name.endswith(".docx") else "TXT"))
     except Exception:
         return jsonify(error="Hujjatni o‘qib bo‘lmadi. Fayl buzilgan, parol bilan himoyalangan yoki skaner bo‘lishi mumkin."), 422
 
