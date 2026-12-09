@@ -7,11 +7,11 @@ O‘zbek tilidagi AI loyihasi va Telegram botining birinchi sinov versiyasi.
 - O‘zbek tilida salomlashish va loyiha haqida ma’lumot.
 - Python, HTML, CSS, JavaScript, GitHub, Render kabi mavzularga tayyor javoblar.
 - Xavfsiz, cheklangan oddiy arifmetik hisoblash.
-- Hech qanday tashqi AI provayderi yoki AI modeli API kaliti ishlatilmaydi.
+- Ixtiyoriy Gemini generativ modeli GEMINI_API_KEY sozlanganda ishlaydi; kalit bo‘lmasa mahalliy qoidalar va bilimlar bazasi ishlashda davom etadi.
 - Mavjud web chat va PDF Reader funksiyalari saqlangan.
 
 ## Muhim: bu hali katta til modeli emas
-V1 hozircha Python'da yozilgan qoidalar va mahalliy bilimlar bazasi asosida ishlaydi. U istalgan mavzudagi savolga ChatGPT kabi mustaqil, yangi javob yarata olmaydi. Bilmagan savolini ochiq aytadi. Haqiqiy generativ modelni noldan o‘qitish uchun katta ma’lumotlar, GPU va hisoblash resurslari kerak bo‘ladi.
+Tizim PostgreSQL bilimlar bazasidan RAG usulida hujjatlarni qidiradi. GEMINI_API_KEY berilsa, Gemini topilgan manbalar asosida javob yaratadi; kalit bo‘lmasa qoidalar va mahalliy bilimlar javobi ishlaydi. Bu modelni noldan qayta o‘qitish emas.
 
 ## Render sozlamalari
 - Build Command: pip install -r requirements.txt
@@ -85,3 +85,19 @@ curl -X POST https://itkoders-ai-paaq.onrender.com/api/knowledge/documents \\
 - `DELETE /api/knowledge/documents/ID` — hujjatni va uning bo‘laklarini o‘chirish.
 
 Barcha endpointlar `X-ITKODERS-ADMIN-KEY` sarlavhasini talab qiladi. Hujjat matni 500 000 belgigacha qabul qilinadi; bir xil matn takror yuklansa, nusxa ko‘paytirilmaydi.
+
+## Generativ javoblar va manbalar
+- GEMINI_API_KEY Render Environment'ga kiritilganda bot va web chat Gemini orqali javob yaratadi.
+- Bilimlar bazasidan olingan matnlar javobga kontekst bo‘ladi va javob oxirida manba nomlari ko‘rsatiladi.
+- Kalit yo‘q yoki model ishlamasa, tizim mahalliy qoidalar/FAQ va mavjud hujjat parchalariga qaytadi.
+- API kalitni hech qachon GitHub'ga yoki chatga joylamang.
+
+## Fikr-mulohaza va bilim takliflari
+- POST /api/feedback — savol/javob uchun 1–5 baho va izohni PostgreSQL'da saqlash.
+- POST /api/knowledge/suggestions — foydalanuvchi yuborgan bilim taklifini tekshiruv navbatiga qo‘yish.
+- GET /api/admin/knowledge/suggestions — admin tekshiruv navbati.
+- POST /api/admin/knowledge/suggestions — {id: 1, decision: approve} yoki reject bilan taklifni ko‘rib chiqish; tasdiqlansa hujjat bilimlar bazasiga yoziladi.
+- Barcha admin endpointlar X-ITKODERS-ADMIN-KEY talab qiladi.
+
+## Xavfsizlik va o‘rganish
+Foydalanuvchi yuborgan bilim takliflari avtomatik tarzda bot javoblariga qo‘shilmaydi. Administrator tasdiqlagandan keyingina bilimlar bazasiga o‘tadi. Fikr-mulohaza baholari saqlanadi, ammo ular asosiy Gemini modelini avtomatik qayta o‘qitmaydi.
