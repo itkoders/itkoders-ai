@@ -222,6 +222,61 @@ def knowledge_search():
         return jsonify(error="Bilimlar bazasidan qidirib bo‘lmadi."), 503
 
 
+@app.post("/api/feedback")
+def submit_feedback():
+    data = request.get_json(silent=True) or {}
+    try:
+        from knowledge import record_feedback
+        result = record_feedback(
+            data.get("conversation_id", ""),
+            data.get("question", ""),
+            data.get("answer", ""),
+            data.get("rating", 0),
+            data.get("comment", ""),
+        )
+        return jsonify(status="saved", feedback=result), 201
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except Exception:
+        app.logger.exception("Fikr-mulohaza saqlashda xatolik")
+        return jsonify(error="Fikr-mulohazani saqlab bo‘lmadi."), 503
+
+
+@app.post("/api/knowledge/suggestions")
+def create_knowledge_suggestion():
+    data = request.get_json(silent=True) or {}
+    try:
+        from knowledge import submit_suggestion
+        result = submit_suggestion(data.get("title"), data.get("content"), data.get("source", ""))
+        return jsonify(status="pending_review", suggestion=result,
+                       message="Taklif administrator tekshiruvidan keyin bilimlar bazasiga qo‘shiladi."), 201
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except Exception:
+        app.logger.exception("Bilim taklifini saqlashda xatolik")
+        return jsonify(error="Taklifni saqlab bo‘lmadi."), 503
+
+
+@app.route("/api/admin/knowledge/suggestions", methods=["GET", "POST"])
+def admin_knowledge_suggestions():
+    if not _knowledge_admin_allowed():
+        return jsonify(error="Admin ruxsati talab qilinadi."), 401
+    try:
+        from knowledge import list_suggestions, review_suggestion
+        if request.method == "GET":
+            return jsonify(suggestions=list_suggestions())
+        data = request.get_json(silent=True) or {}
+        result = review_suggestion(data.get("id"), data.get("decision"))
+        if result is None:
+            return jsonify(error="Taklif topilmadi yoki oldin ko‘rib chiqilgan."), 404
+        return jsonify(result=result)
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except Exception:
+        app.logger.exception("Taklifni ko‘rib chiqishda xatolik")
+        return jsonify(error="Taklifni ko‘rib chiqib bo‘lmadi."), 503
+
+
 @app.delete("/api/knowledge/documents/<int:document_id>")
 def knowledge_delete_document(document_id):
     if not _knowledge_admin_allowed():
