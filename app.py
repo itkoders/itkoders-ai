@@ -160,6 +160,59 @@ def upload():
     kind = "Rasm" if ext in {".png",".jpg",".jpeg",".webp",".gif"} else "Video"
     return jsonify(message=f"{kind} qabul qilindi ({os.path.getsize(path)} bayt). Mazmuniy AI tahlili hali ulanmagan.")
 
+
+def _knowledge_admin_allowed():
+    from api_keys import admin_key_valid
+    return admin_key_valid(request.headers.get("X-ITKODERS-ADMIN-KEY", ""))
+
+
+@app.route("/api/knowledge/documents", methods=["GET", "POST"])
+def knowledge_documents():
+    if not _knowledge_admin_allowed():
+        return jsonify(error="Admin ruxsati talab qilinadi."), 401
+    from knowledge import list_documents, save_document
+    try:
+        if request.method == "GET":
+            return jsonify(documents=list_documents())
+        data = request.get_json(silent=True) or {}
+        result = save_document(data.get("title"), data.get("content"), data.get("source", ""))
+        return jsonify(status="saved", document=result), 201
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except Exception:
+        app.logger.exception("Bilimlar bazasiga hujjat saqlashda xatolik")
+        return jsonify(error="Hujjatni bazaga saqlab bo‘lmadi. DATABASE_URL va Render Logs ni tekshiring."), 503
+
+
+@app.get("/api/knowledge/search")
+def knowledge_search():
+    if not _knowledge_admin_allowed():
+        return jsonify(error="Admin ruxsati talab qilinadi."), 401
+    query = (request.args.get("q") or "").strip()
+    if not query:
+        return jsonify(error="q parametri kerak."), 400
+    try:
+        from knowledge import search_knowledge
+        return jsonify(query=query, results=search_knowledge(query))
+    except Exception:
+        app.logger.exception("Bilimlar bazasidan qidirishda xatolik")
+        return jsonify(error="Bilimlar bazasidan qidirib bo‘lmadi."), 503
+
+
+@app.delete("/api/knowledge/documents/<int:document_id>")
+def knowledge_delete_document(document_id):
+    if not _knowledge_admin_allowed():
+        return jsonify(error="Admin ruxsati talab qilinadi."), 401
+    try:
+        from knowledge import delete_document
+        if not delete_document(document_id):
+            return jsonify(error="Hujjat topilmadi."), 404
+        return jsonify(status="deleted", id=document_id)
+    except Exception:
+        app.logger.exception("Bilim hujjatini o‘chirishda xatolik")
+        return jsonify(error="Hujjatni o‘chirib bo‘lmadi."), 503
+
+
 @app.errorhandler(413)
 def too_large(_):
     return jsonify(error="Fayl hajmi 25 MB dan oshmasligi kerak."), 413
